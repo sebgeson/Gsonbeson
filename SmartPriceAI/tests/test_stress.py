@@ -1,4 +1,5 @@
 """Real subprocess termination and concurrent SQLite workers; isolated remote stand-in."""
+from contextlib import closing
 import json
 import os
 import sqlite3
@@ -12,16 +13,17 @@ from src.sheets import HEADERS
 
 WORKER = """
 import sys, sqlite3, json, os
+from contextlib import closing
 from src.outbox import Outbox
 from src.sheets import HEADERS
 db=sqlite3.connect(sys.argv[1],timeout=30)
 q=Outbox(db,'test')
 remote=sys.argv[2]
 def read():
-    with sqlite3.connect(remote) as r:
+    with closing(sqlite3.connect(remote)) as r, r:
         return [list(HEADERS)]+[json.loads(x[0]) for x in r.execute('select payload from rows')]
 def append(rows):
-    with sqlite3.connect(remote) as r:
+    with closing(sqlite3.connect(remote)) as r, r:
         r.executemany('insert into rows values (?)',[(json.dumps(x),) for x in rows])
     if sys.argv[3]=='crash':
         os._exit(23)
@@ -37,7 +39,7 @@ class StressTests(unittest.TestCase):
         self.db=sqlite3.connect(self.path,timeout=30)
         self.addCleanup(self.db.close)
         self.q=Outbox(self.db,'test')
-        with sqlite3.connect(self.remote) as r:
+        with closing(sqlite3.connect(self.remote)) as r, r:
             r.execute('create table rows(payload text)')
     def fill(self,n):
         with self.db:
@@ -49,7 +51,7 @@ class StressTests(unittest.TestCase):
     def worker(self,mode='normal'):
         return subprocess.Popen([sys.executable,'-c',WORKER,self.path,self.remote,mode])
     def counts(self):
-        with sqlite3.connect(self.remote) as r:
+        with closing(sqlite3.connect(self.remote)) as r, r:
             remote=r.execute('select count(*),count(distinct payload) from rows').fetchone()
         return remote,self.db.execute('select count(*) from export_queue where done=0').fetchone()[0]
     def test_volume_and_concurrent_workers(self):
