@@ -30,3 +30,14 @@ class CLITests(unittest.TestCase):
     def test_queue_status(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(self.invoke(["--db",d+"/test.db","queue","status"]),(0,{"pending":0}))
+
+    @patch("src.cli.Path.home",side_effect=RuntimeError("No home directory"))
+    def test_doctor_without_home(self,home):
+        self.assertEqual(self.invoke(["doctor"])[0],0)
+        home.assert_not_called()
+    @patch.dict("os.environ",{"SMARTPRICE_SPREADSHEET_ID":"test"},clear=True)
+    @patch("src.cli.Path.home",side_effect=RuntimeError("No home directory"))
+    def test_explicit_db_without_home(self,home):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.invoke(["--db",d+"/test.db","queue","status"]),(0,{"pending":0}))
+        home.assert_not_called()
