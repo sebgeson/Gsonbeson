@@ -18,7 +18,7 @@ def decode_quote(row):
                            None if c.get("vat_rate") is None else Decimal(str(c["vat_rate"])))
     return Quote(**data)
 
-def run_international(fish, urls, product_id, destination, method, evidence, *, rates_loader=fetch_rates, as_of=None, export_path=None):
+def run_international(fish, urls, product_id, destination, method, evidence, *, rates_loader=fetch_rates, as_of=None, export_path=None, db=None, queue=None):
     # Evidence is independently reviewed checkout data, not inferred from page metadata.
     urls=list(dict.fromkeys(urls))
     if not urls:
@@ -33,6 +33,9 @@ def run_international(fish, urls, product_id, destination, method, evidence, *, 
     result["unconfirmed_sources"]=sorted(set(urls)-{q.source for q in quotes})
     result["quotes"]=[asdict(q) for q in quotes]
     result["rates"]={k:asdict(v) for k,v in rates.items()}
+    if db is not None:
+        from src.international_store import store_quotes
+        store_quotes(db,quotes,rates,as_of or date.today(),queue)
     if export_path:
         # Exclusive creation prevents accidental overwrite; preserve original components.
         with open(export_path,"x",encoding="utf-8",newline="") as f:
