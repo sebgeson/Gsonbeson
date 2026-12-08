@@ -74,6 +74,22 @@ class InternationalPipelineTests(unittest.TestCase):
         self.assertEqual(result["ranking"][0][1], Decimal(220))
         self.assertEqual(result["evidence_issues"], [])
 
+    def test_rejects_numeric_eligibility_before_deduplication(self):
+        valid = self.quote()
+        for field in ("deliverable", "tax_verified", "import_verified", "in_stock", "compatible"):
+            invalid = self.quote(**{field: 1})
+            for invalid_row in (1, 2):
+                with self.subTest(field=field, invalid_row=invalid_row):
+                    rows = [valid]
+                    rows.insert(invalid_row - 1, invalid)
+                    result = self.compare(rows)
+                    self.assertEqual(len(result["quotes"]), 1)
+                    self.assertIs(result["quotes"][0][field], True)
+                    self.assertEqual(result["ranking"][0][1], Decimal(220))
+                    self.assertEqual(result["evidence_issues"], [
+                        {"row": invalid_row, "source": self.url, "reason": "invalid_quote"},
+                    ])
+
     def test_conflict_does_not_fall_back_to_older_quote(self):
         older = self.quote(observed_on=(self.day - timedelta(days=1)).isoformat())
         conflict = self.quote(in_stock=False)

@@ -32,7 +32,7 @@ Provide a JSON array of reviewed quotes. This sample uses fictional values. Set 
 ]
 ```
 
-Use `null` for an unknown charge and record zero only when supported by evidence. For a pre-tax charge use `"vat_included": false` and supply the verified decimal `vat_rate` such as `"0.25"`. The ranker requires verified costs and eligibility. Quote and rate dates default to a maximum age of seven days.
+Use `null` for an unknown charge and record zero only when supported by evidence. For a pre-tax charge use `"vat_included": false` and supply the verified decimal `vat_rate` such as `"0.25"`. Use JSON booleans (`true` or `false`) for all five eligibility fields. The ranker requires verified costs and eligibility. Quote and rate dates default to a maximum age of seven days.
 
 For each source and condition, the latest evidence date that is not in the future takes precedence. Repeated copies of the same quote collapse into one. Conflicting quotes on that date are held out until reviewed. The JSON output lists evidence errors with 1-based array positions in `evidence_issues` and sources that yielded no selected quote in `unconfirmed_sources`. The ranking covers new items. The CSV preserves each selected quote and the original charge components.
 

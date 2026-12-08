@@ -13,6 +13,9 @@ from src.international import Charge, Quote, compare_quotes
 
 def decode_quote(row):
     data = dict(row)
+    for key in ("deliverable", "tax_verified", "import_verified", "in_stock", "compatible"):
+        if not isinstance(data[key], bool):
+            raise ValueError(f"{key} must be a boolean")
     data["observed_on"] = date.fromisoformat(data["observed_on"])
     for key in ("product", "shipping", "fees", "import_charges"):
         charge = data[key]
