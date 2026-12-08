@@ -1,0 +1,14 @@
+{
+  "market": "EU",
+  "delivery_country": "SE",
+  "currency": "SEK",
+  "quality_weights": {
+    "quality": 35,
+    "price": 30,
+    "compatibility": 15,
+    "retailer": 10,
+    "delivery": 5,
+    "warranty_returns": 5
+  },
+  "weights_status": "provisional"
+}
