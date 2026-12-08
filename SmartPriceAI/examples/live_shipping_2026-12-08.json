@@ -1,0 +1,51 @@
+{
+  "observed_on": "2026-12-08",
+  "product_id": "0451103314",
+  "observations": [
+    {
+      "retailer": "Rearon",
+      "price": 77,
+      "currency": "SEK",
+      "vat_included": true,
+      "in_stock": true,
+      "shipping_options": [
+        {
+          "method": "pickup_point",
+          "price": 89
+        },
+        {
+          "method": "home",
+          "price": 169
+        }
+      ],
+      "fees": null,
+      "url": "https://rearon.se/filter/oljefilter/oil-filter-bosch-0-451-103-314"
+    },
+    {
+      "retailer": "Mekonomen",
+      "price": 224,
+      "currency": "SEK",
+      "vat_included": true,
+      "in_stock": true,
+      "shipping_options": [
+        {
+          "method": "store_pickup",
+          "price": 0
+        }
+      ],
+      "fees": null,
+      "url": "https://www.mekonomen.se/oljefilter-bosch-10083131"
+    },
+    {
+      "retailer": "Autodoc",
+      "price": 82.49,
+      "currency": "SEK",
+      "vat_included": true,
+      "in_stock": null,
+      "shipping_options": [],
+      "fees": null,
+      "url": "https://www.autodoc.se/reservdelar/oem/p3314"
+    }
+  ],
+  "note": "Direct page observations; checkout fees and vehicle fitment not verified."
+}
