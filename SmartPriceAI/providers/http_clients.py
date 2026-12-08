@@ -60,3 +60,9 @@ class SheetsClient:
         return self.call("GET",quote("Observations!A:L",safe="")+"?valueRenderOption=UNFORMATTED_VALUE").get("values",[])
     def append_raw(self, rows):
         return self.call("POST",quote("Observations!A:L",safe="")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{"values":rows})
+
+class InternationalSheetsClient(SheetsClient):
+    def read_rows(self):
+        return self.call("GET",quote("'International Observations'!A:V",safe="")+"?valueRenderOption=UNFORMATTED_VALUE").get("values",[])
+    def append_raw(self, rows):
+        return self.call("POST",quote("'International Observations'!A:V",safe="")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{"values":rows})
