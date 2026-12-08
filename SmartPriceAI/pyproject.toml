@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smartprice-ai"
+version = "0.4.0a1"
+requires-python = ">=3.10"
+dependencies = []
+description = "SmartPrice AI experimental comparison CLI"
+
+[project.scripts]
+smartprice = "src.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src", "src.*", "providers", "providers.*"]
+namespaces = true
