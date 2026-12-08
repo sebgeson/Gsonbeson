@@ -19,7 +19,7 @@ ENV=("TINYFISH_API_KEY","SMARTPRICE_SPREADSHEET_ID","GOOGLE_CLIENT_ID","GOOGLE_R
 def parser():
     p=argparse.ArgumentParser(prog="smartprice")
     p.add_argument("--version",action="version",version=VERSION)
-    p.add_argument("--db",default=os.getenv("SMARTPRICE_DB",str(Path.home()/".smartprice"/"history.db")))
+    p.add_argument("--db",default=os.getenv("SMARTPRICE_DB"))
     sub=p.add_subparsers(dest="command",required=True)
     s=sub.add_parser("search")
     s.add_argument("query")
@@ -50,7 +50,7 @@ def main(argv=None):
         elif args.command=="search":
             result=TinyFishClient().search(args.query)
         else:
-            path=Path(args.db).expanduser()
+            path=Path(args.db).expanduser() if args.db else Path.home()/".smartprice"/"history.db"
             path.parent.mkdir(parents=True,exist_ok=True)
             with closing(sqlite3.connect(path,timeout=60)) as db:
                 destination=os.getenv("SMARTPRICE_SPREADSHEET_ID")
