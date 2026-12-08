@@ -8,6 +8,7 @@ from pathlib import Path
 from contextlib import closing
 from dataclasses import asdict, is_dataclass
 from decimal import Decimal
+from datetime import date
 from providers.http_clients import TinyFishClient, SheetsClient, APIError
 from providers.oauth import RefreshTokenProvider
 from src.history import History
@@ -28,6 +29,13 @@ def parser():
     c.add_argument("urls",nargs="+")
     c.add_argument("--delivery",default="pickup_point")
     c.add_argument("--export",action="store_true")
+    i=sub.add_parser("international")
+    i.add_argument("product_id")
+    i.add_argument("urls",nargs="+")
+    i.add_argument("--destination",default="SE")
+    i.add_argument("--delivery",default="home")
+    i.add_argument("--evidence",required=True)
+    i.add_argument("--csv")
     q=sub.add_parser("queue")
     q.add_argument("action",choices=["status","flush"])
     sub.add_parser("doctor")
@@ -36,7 +44,7 @@ def parser():
 def encode(v):
     if is_dataclass(v):
         return asdict(v)
-    if isinstance(v,Decimal):
+    if isinstance(v,(Decimal,date)):
         return str(v)
     raise TypeError("Unsupported output")
 
@@ -49,6 +57,11 @@ def main(argv=None):
                     "network_checked":False}
         elif args.command=="search":
             result=TinyFishClient().search(args.query)
+        elif args.command=="international":
+            from src.international_pipeline import run_international
+            with open(args.evidence,encoding="utf-8") as f:
+                evidence=json.load(f)
+            result=run_international(TinyFishClient(),args.urls,args.product_id,args.destination,args.delivery,evidence,export_path=args.csv)
         else:
             path=Path(args.db).expanduser() if args.db else Path.home()/".smartprice"/"history.db"
             path.parent.mkdir(parents=True,exist_ok=True)
