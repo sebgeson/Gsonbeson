@@ -40,7 +40,9 @@ def parser():
     q=sub.add_parser("queue")
     q.add_argument("action",choices=["status","flush"])
     q.add_argument("--international",action="store_true")
-    sub.add_parser("doctor")
+    doctor = sub.add_parser("doctor")
+    doctor.add_argument("--sheets", choices=["domestic", "international"],
+                        help="authenticate and check the selected Google Sheets header")
     return p
 
 def encode(v):
@@ -50,13 +52,52 @@ def encode(v):
         return str(v)
     raise TypeError("Unsupported output")
 
+def check_sheets(target):
+    destination = os.getenv("SMARTPRICE_SPREADSHEET_ID")
+    if not destination:
+        return {"ok": False, "stage": "spreadsheet_configuration"}
+    try:
+        token_provider = RefreshTokenProvider.from_env()
+    except ValueError:
+        return {"ok": False, "stage": "oauth_configuration"}
+    try:
+        access_token = token_provider()
+    except APIError as exc:
+        return {"ok": False, "stage": "oauth", "http_status": exc.status}
+
+    if target == "international":
+        from providers.http_clients import InternationalSheetsClient
+        from src.international_store import HEADERS
+
+        client = InternationalSheetsClient
+    else:
+        from src.sheets import HEADERS
+
+        client = SheetsClient
+    try:
+        header = client(destination, lambda: access_token).read_header()
+    except APIError as exc:
+        return {"ok": False, "stage": "sheet_read", "http_status": exc.status}
+    if header != list(HEADERS):
+        return {"ok": False, "stage": "header"}
+    return {"ok": True, "header_columns": len(HEADERS)}
+
+
 def main(argv=None):
     args=parser().parse_args(argv)
     try:
+        return_code = 0
         if args.command=="doctor":
             result={"version":VERSION,"python":sys.version.split()[0],
                     "configured":{k:bool(os.getenv(k)) for k in ENV},
                     "network_checked":False}
+            if args.sheets:
+                check = check_sheets(args.sheets)
+                result["sheets"] = {"target": args.sheets, **check}
+                result["network_checked"] = check.get("stage") not in (
+                    "spreadsheet_configuration", "oauth_configuration",
+                )
+                return_code = 0 if check["ok"] else 1
         elif args.command=="search":
             result=TinyFishClient().search(args.query)
         elif args.command=="international":
@@ -104,7 +145,7 @@ def main(argv=None):
                     data=collect_hybrid(TinyFishClient(),args.urls,args.product_id)
                     result={**data,"ranking":rank([normalize(r,args.product_id) for r in data["rows"] if r.get("delivery_method")==args.delivery],args.product_id)}
         print(json.dumps(result,default=encode,ensure_ascii=True))
-        return 0
+        return return_code
     except (APIError,ValueError,OSError,sqlite3.Error,RuntimeError,KeyError,TypeError) as exc:
         print("SmartPrice failed: "+type(exc).__name__,file=sys.stderr)
         return 1

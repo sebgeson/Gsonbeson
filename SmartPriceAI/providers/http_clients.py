@@ -45,6 +45,9 @@ class TinyFishClient:
                               {"X-API-Key":self.key},{"urls":urls,"ttl":0})
 
 class SheetsClient:
+    sheet_name = "Observations"
+    last_column = "L"
+
     def __init__(self, spreadsheet_id, token_provider, transport=request_json):
         if not spreadsheet_id:
             raise ValueError("Spreadsheet ID required")
@@ -56,13 +59,25 @@ class SheetsClient:
         if not token:
             raise ValueError("OAuth token required")
         return self.transport(method,self.base+suffix,{"Authorization":"Bearer "+token},body)
+    def _encoded_range(self, row=""):
+        return quote(f"{self.sheet_name}!A{row}:{self.last_column}{row}", safe="")
+
+    def _read_values(self, row=""):
+        suffix = self._encoded_range(row) + "?valueRenderOption=UNFORMATTED_VALUE"
+        return self.call("GET", suffix).get("values", [])
+
+    def read_header(self):
+        rows = self._read_values(row="1")
+        return rows[0] if rows else []
+
     def read_rows(self):
-        return self.call("GET",quote("Observations!A:L",safe="")+"?valueRenderOption=UNFORMATTED_VALUE").get("values",[])
+        return self._read_values()
+
     def append_raw(self, rows):
-        return self.call("POST",quote("Observations!A:L",safe="")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{"values":rows})
+        suffix = self._encoded_range() + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS"
+        return self.call("POST", suffix, {"values": rows})
+
 
 class InternationalSheetsClient(SheetsClient):
-    def read_rows(self):
-        return self.call("GET",quote("'International Observations'!A:V",safe="")+"?valueRenderOption=UNFORMATTED_VALUE").get("values",[])
-    def append_raw(self, rows):
-        return self.call("POST",quote("'International Observations'!A:V",safe="")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{"values":rows})
+    sheet_name = "'International Observations'"
+    last_column = "V"
