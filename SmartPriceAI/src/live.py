@@ -3,7 +3,7 @@ import os
 from providers.http_clients import TinyFishClient, SheetsClient
 from providers.oauth import RefreshTokenProvider
 from src.pipeline import run_pipeline
-from providers.extract import extract as default_extract
+from providers.structured import structured as default_extract
 
 def run_live(history, urls, product_id, extract=default_extract, *, tinyfish=None, sheets=None, **options):
     tinyfish = tinyfish or TinyFishClient()
