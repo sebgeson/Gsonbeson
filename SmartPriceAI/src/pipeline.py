@@ -27,7 +27,9 @@ def key(values):
         result.append(s)
     return tuple(result)
 
-def run_pipeline(collect, history, read_rows, append_raw, product_id, *, now=None, max_age=timedelta(days=1), delivery_method=""):
+def run_pipeline(collect, history, read_rows, append_raw, product_id, *, now=None, max_age=timedelta(days=1), delivery_method="", outbox=None):
+    if outbox is not None and outbox.db is not history.db:
+        raise ValueError("Outbox and history must share connection")
     rows = list(collect())
     now = now or datetime.now(timezone.utc)
     if now.utcoffset() is None or max_age < timedelta(0):
@@ -48,27 +50,35 @@ def run_pipeline(collect, history, read_rows, append_raw, product_id, *, now=Non
             offer = normalize(row, product_id)
             if not offer.price.is_finite() or offer.price <= 0:
                 raise ValueError("invalid price")
-            history.add(row["retailer"],row["listing_id"],stamp,row)
+            if outbox is None:
+                history.add(row["retailer"],row["listing_id"],stamp,row)
+            else:
+                with history.db:
+                    history.add(row["retailer"],row["listing_id"],stamp,row,commit=False)
+                    outbox.enqueue(payload(row))
             accepted.append(row)
         except (ValueError, KeyError, TypeError, ArithmeticError) as exc:
             rejected.append(str(exc))
-    snapshot = read_rows()
-    if not snapshot or tuple(snapshot[0]) != HEADERS:
-        raise ValueError("Unexpected observation schema")
-    seen = {key(v) for v in snapshot[1:]}
-    pending = []
-    for row in accepted:
-        k = key(payload(row))
-        if k not in seen:
-            pending.append(row)
-            seen.add(k)
-    # No blind retry: after ambiguous failure rerun and reread destination.
-    exported = export_observations(pending,lambda:snapshot[0],append_raw)
-    actual = read_rows()
-    if not actual or tuple(actual[0]) != HEADERS:
-        raise ValueError("Schema changed during export")
-    if not {key(payload(r)) for r in pending} <= {key(v) for v in actual[1:]}:
-        raise RuntimeError("Export readback mismatch")
+    if outbox is not None:
+        exported = outbox.drain(read_rows,append_raw)
+    else:
+        snapshot = read_rows()
+        if not snapshot or tuple(snapshot[0]) != HEADERS:
+            raise ValueError("Unexpected observation schema")
+        seen = {key(v) for v in snapshot[1:]}
+        pending = []
+        for row in accepted:
+            k = key(payload(row))
+            if k not in seen:
+                pending.append(row)
+                seen.add(k)
+        # No blind retry: after ambiguous failure rerun and reread destination.
+        exported = export_observations(pending,lambda:snapshot[0],append_raw)
+        actual = read_rows()
+        if not actual or tuple(actual[0]) != HEADERS:
+            raise ValueError("Schema changed during export")
+        if not {key(payload(r)) for r in pending} <= {key(v) for v in actual[1:]}:
+            raise RuntimeError("Export readback mismatch")
     latest = []
     for retailer, listing in dict.fromkeys((r["retailer"],r["listing_id"]) for r in accepted):
         state = history.latest(retailer,listing)
