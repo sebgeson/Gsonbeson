@@ -1,0 +1,43 @@
+[
+  {
+    "retailer": "Trodo",
+    "product_id": "0451103314",
+    "price": "59",
+    "direct_verified": false,
+    "url": "https://www.trodo.se/oljefilter-bosch-0-451-103-314"
+  },
+  {
+    "retailer": "Autodoc",
+    "product_id": "0451103314",
+    "price": "82.49",
+    "direct_verified": true,
+    "vat_included": true,
+    "currency": "SEK",
+    "condition": "new",
+    "compatible": true,
+    "url": "https://www.autodoc.se/reservdelar/oem/p3314"
+  },
+  {
+    "retailer": "Mekonomen",
+    "product_id": "0451103314",
+    "price": "224",
+    "direct_verified": true,
+    "vat_included": true,
+    "in_stock": true,
+    "currency": "SEK",
+    "condition": "new",
+    "compatible": true,
+    "url": "https://www.mekonomen.se/oljefilter-bosch-10083131"
+  },
+  {
+    "retailer": "Bildelaronline24",
+    "product_id": "0451103314",
+    "direct_verified": false,
+    "url": "https://bildelaronline24.se/bosch/1156070"
+  },
+  {
+    "retailer": "Skruvat",
+    "direct_verified": false,
+    "url": "https://skruvat.se/reservdelar/filter-service"
+  }
+]
