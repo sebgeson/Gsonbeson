@@ -36,8 +36,10 @@ def parser():
     i.add_argument("--delivery",default="home")
     i.add_argument("--evidence",required=True)
     i.add_argument("--csv")
+    i.add_argument("--export",action="store_true")
     q=sub.add_parser("queue")
     q.add_argument("action",choices=["status","flush"])
+    q.add_argument("--international",action="store_true")
     sub.add_parser("doctor")
     return p
 
@@ -61,7 +63,17 @@ def main(argv=None):
             from src.international_pipeline import run_international
             with open(args.evidence,encoding="utf-8") as f:
                 evidence=json.load(f)
-            result=run_international(TinyFishClient(),args.urls,args.product_id,args.destination,args.delivery,evidence,export_path=args.csv)
+            from src.international_store import queue_for
+            from providers.http_clients import InternationalSheetsClient
+            path=Path(args.db).expanduser() if args.db else Path.home()/".smartprice"/"history.db"
+            path.parent.mkdir(parents=True,exist_ok=True)
+            with closing(sqlite3.connect(path,timeout=60)) as db:
+                destination=os.getenv("SMARTPRICE_SPREADSHEET_ID")
+                queue=queue_for(db,destination) if args.export else None
+                result=run_international(TinyFishClient(),args.urls,args.product_id,args.destination,args.delivery,evidence,export_path=args.csv,db=db,queue=queue)
+                if queue:
+                    sheets=InternationalSheetsClient(destination,RefreshTokenProvider.from_env())
+                    result["exported"]=queue.drain(sheets.read_rows,sheets.append_raw)
         else:
             path=Path(args.db).expanduser() if args.db else Path.home()/".smartprice"/"history.db"
             path.parent.mkdir(parents=True,exist_ok=True)
@@ -70,11 +82,17 @@ def main(argv=None):
                 if args.command=="queue" or args.export:
                     if not destination:
                         raise ValueError("Destination required")
-                    queue=Outbox(db,destination)
+                    if args.command=="queue" and args.international:
+                        from src.international_store import queue_for
+                        queue=queue_for(db,destination)
+                    else:
+                        queue=Outbox(db,destination)
                 if args.command=="queue" and args.action=="status":
-                    result={"pending":db.execute("SELECT count(*) FROM export_queue WHERE destination=? AND done=0",(destination,)).fetchone()[0]}
+                    result={"pending":db.execute(f"SELECT count(*) FROM {queue.table} WHERE destination=? AND done=0",(destination,)).fetchone()[0]}
                 elif args.command=="queue":
-                    sheets=SheetsClient(destination,RefreshTokenProvider.from_env())
+                    from providers.http_clients import InternationalSheetsClient
+                    client=InternationalSheetsClient if args.international else SheetsClient
+                    sheets=client(destination,RefreshTokenProvider.from_env())
                     result={"exported":queue.drain(sheets.read_rows,sheets.append_raw)}
                 elif args.export:
                     sheets=SheetsClient(destination,RefreshTokenProvider.from_env())
