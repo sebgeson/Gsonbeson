@@ -1,0 +1,82 @@
+"""Portable CLI; credentials supplied by the environment."""
+import argparse
+import json
+import os
+import sqlite3
+import sys
+from pathlib import Path
+from contextlib import closing
+from dataclasses import asdict, is_dataclass
+from decimal import Decimal
+from providers.http_clients import TinyFishClient, SheetsClient, APIError
+from providers.oauth import RefreshTokenProvider
+from src.history import History
+from src.outbox import Outbox
+from src.live import run_hybrid_live
+
+VERSION="0.4.0a1"
+ENV=("TINYFISH_API_KEY","SMARTPRICE_SPREADSHEET_ID","GOOGLE_CLIENT_ID","GOOGLE_REFRESH_TOKEN")
+def parser():
+    p=argparse.ArgumentParser(prog="smartprice")
+    p.add_argument("--version",action="version",version=VERSION)
+    p.add_argument("--db",default=os.getenv("SMARTPRICE_DB",str(Path.home()/".smartprice"/"history.db")))
+    sub=p.add_subparsers(dest="command",required=True)
+    s=sub.add_parser("search")
+    s.add_argument("query")
+    c=sub.add_parser("compare")
+    c.add_argument("product_id")
+    c.add_argument("urls",nargs="+")
+    c.add_argument("--delivery",default="pickup_point")
+    c.add_argument("--export",action="store_true")
+    q=sub.add_parser("queue")
+    q.add_argument("action",choices=["status","flush"])
+    sub.add_parser("doctor")
+    return p
+
+def encode(v):
+    if is_dataclass(v):
+        return asdict(v)
+    if isinstance(v,Decimal):
+        return str(v)
+    raise TypeError("Unsupported output")
+
+def main(argv=None):
+    args=parser().parse_args(argv)
+    try:
+        if args.command=="doctor":
+            result={"version":VERSION,"python":sys.version.split()[0],
+                    "configured":{k:bool(os.getenv(k)) for k in ENV},
+                    "network_checked":False}
+        elif args.command=="search":
+            result=TinyFishClient().search(args.query)
+        else:
+            path=Path(args.db).expanduser()
+            path.parent.mkdir(parents=True,exist_ok=True)
+            with closing(sqlite3.connect(path,timeout=60)) as db:
+                destination=os.getenv("SMARTPRICE_SPREADSHEET_ID")
+                if args.command=="queue" or args.export:
+                    if not destination:
+                        raise ValueError("Destination required")
+                    queue=Outbox(db,destination)
+                if args.command=="queue" and args.action=="status":
+                    result={"pending":db.execute("SELECT count(*) FROM export_queue WHERE destination=? AND done=0",(destination,)).fetchone()[0]}
+                elif args.command=="queue":
+                    sheets=SheetsClient(destination,RefreshTokenProvider.from_env())
+                    result={"exported":queue.drain(sheets.read_rows,sheets.append_raw)}
+                elif args.export:
+                    sheets=SheetsClient(destination,RefreshTokenProvider.from_env())
+                    result=run_hybrid_live(History(db),args.urls,args.product_id,sheets=sheets,outbox=queue,delivery_method=args.delivery)
+                else:
+                    from providers.hybrid import collect_hybrid
+                    from providers.tinyfish import normalize
+                    from src.engine import rank
+                    data=collect_hybrid(TinyFishClient(),args.urls,args.product_id)
+                    result={**data,"ranking":rank([normalize(r,args.product_id) for r in data["rows"] if r.get("delivery_method")==args.delivery],args.product_id)}
+        print(json.dumps(result,default=encode,ensure_ascii=True))
+        return 0
+    except (APIError,ValueError,OSError,sqlite3.Error,RuntimeError,KeyError,TypeError) as exc:
+        print("SmartPrice failed: "+type(exc).__name__,file=sys.stderr)
+        return 1
+
+if __name__=="__main__":
+    raise SystemExit(main())
