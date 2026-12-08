@@ -28,10 +28,10 @@ def key(values):
     return tuple(result)
 
 def run_pipeline(collect, history, read_rows, append_raw, product_id, *, now=None, max_age=timedelta(days=1), delivery_method=""):
+    rows = list(collect())
     now = now or datetime.now(timezone.utc)
     if now.utcoffset() is None or max_age < timedelta(0):
         raise ValueError("Invalid freshness policy")
-    rows = list(collect())
     accepted, rejected = [], []
     for row in rows:
         try:
