@@ -72,7 +72,7 @@ def structured(results,product_id,*,observed_at=None,hosts=None):
         except ValueError:
             continue
         parser=Metadata()
-        html=result.get("html") or ""
+        html=result.get("html") or (result.get("text") if result.get("format")=="html" else "") or ""
         if isinstance(html,str) and len(html)<=5_000_000:
             parser.feed(html)
         docs=parser.documents
@@ -95,8 +95,15 @@ def structured(results,product_id,*,observed_at=None,hosts=None):
                 stock={"InStock":True,"OutOfStock":False,"SoldOut":False}.get(str(o.get("availability","")).rsplit("/",1)[-1])
                 condition={"NewCondition":"new","UsedCondition":"used"}.get(str(o.get("itemCondition","")).rsplit("/",1)[-1],"unknown")
                 candidates.append(dict(price=price,currency=currency,in_stock=stock,condition=condition))
-        prices=parser.meta.get("product:price:amount",set())
-        currencies=parser.meta.get("product:price:currency",set())
+        prices=set(parser.meta.get("product:price:amount",set()))
+        currencies=set(parser.meta.get("product:price:currency",set()))
+        meta=result.get("page_metadata") or {}
+        for group in ("other","og"):
+            values=meta.get(group) or {}
+            for field,target in (("product:price:amount",prices),("product:price:currency",currencies)):
+                value=values.get(field)
+                if isinstance(value,str):
+                    target.add(value)
         if candidates:
             first=candidates[0]
             if any(c!=first for c in candidates) or (prices and {amount(v) for v in prices}!={first["price"]}) or (currencies and currencies!={first["currency"]}):
@@ -112,6 +119,8 @@ def structured(results,product_id,*,observed_at=None,hosts=None):
             rows.append(base)
         elif not products:
             for row in fallback([result],product_id,observed_at=stamp):
+                if (prices and {amount(v) for v in prices}!={amount(row["price"])}) or (currencies and currencies!={row["currency"]}):
+                    continue
                 row["extraction"]="retailer_fallback"
                 row["quality"]=data_quality(row)
                 rows.append(row)
