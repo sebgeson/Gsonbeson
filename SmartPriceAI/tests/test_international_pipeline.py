@@ -79,7 +79,7 @@ class InternationalPipelineTests(unittest.TestCase):
         conflict = self.quote(in_stock=False)
         other = self.quote(source=self.other_url, retailer="B")
         result = self.compare([older, self.quote(), conflict, other], urls=[self.url, self.other_url])
-        self.assertEqual([offer.retailer for offer, _ in result["ranking"]], ["B"])
+        self.assertEqual([offer.retailer for offer, _, _ in result["ranking"]], ["B"])
         self.assertEqual(result["unconfirmed_sources"], [self.url])
         self.assertEqual(result["evidence_issues"], [
             {"row": 2, "source": self.url, "reason": "conflicting_quotes"},
