@@ -1,5 +1,6 @@
 """Single-writer orchestration with injected collection and Sheets transports."""
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
+import json
 from decimal import Decimal
 from providers.tinyfish import normalize
 from src.engine import rank
@@ -10,9 +11,26 @@ def payload(row):
     return sheet_rows([row])[1] + [str(row.get("delivery_method") or "")]
 
 def key(values):
-    return tuple(str(v).upper() if isinstance(v,bool) else str(v) if v is not None else "" for v in values)
+    values = list(values) + [""] * max(0, len(HEADERS)-len(values))
+    result = []
+    for i,v in enumerate(values):
+        s = "" if v is None else str(v)
+        if i in (3,5,6) and s:
+            try:
+                n = Decimal(s)
+                if n.is_finite():
+                    s = str(n.normalize())
+            except ArithmeticError:
+                pass
+        if i in (7,8,9):
+            s = s.upper()
+        result.append(s)
+    return tuple(result)
 
-def run_pipeline(collect, history, read_rows, append_raw, product_id):
+def run_pipeline(collect, history, read_rows, append_raw, product_id, *, now=None, max_age=timedelta(days=1), delivery_method=""):
+    now = now or datetime.now(timezone.utc)
+    if now.utcoffset() is None or max_age < timedelta(0):
+        raise ValueError("Invalid freshness policy")
     rows = list(collect())
     accepted, rejected = [], []
     for row in rows:
@@ -20,8 +38,13 @@ def run_pipeline(collect, history, read_rows, append_raw, product_id):
             if row.get("product_id") != product_id:
                 raise ValueError("product mismatch")
             stamp = datetime.fromisoformat(row["observed_at"])
-            if stamp.utcoffset() is None:
-                raise ValueError("timezone required")
+            if stamp.utcoffset() is None or not timedelta(0) <= now-stamp <= max_age:
+                raise ValueError("invalid observation time")
+            row = dict(row)
+            row["observed_at"] = stamp.astimezone(timezone.utc).isoformat()
+            if not isinstance(row["listing_id"],str) or not row["listing_id"].strip():
+                raise ValueError("listing identity required")
+            row["listing_id"] = json.dumps([row["listing_id"],row.get("delivery_method") or ""])
             offer = normalize(row, product_id)
             if not offer.price.is_finite() or offer.price <= 0:
                 raise ValueError("invalid price")
@@ -49,6 +72,8 @@ def run_pipeline(collect, history, read_rows, append_raw, product_id):
     latest = []
     for retailer, listing in dict.fromkeys((r["retailer"],r["listing_id"]) for r in accepted):
         state = history.latest(retailer,listing)
-        if not state["conflict"]:
-            latest.append(normalize(state["observations"][0],product_id))
+        if not state["conflict"] and timedelta(0) <= now-datetime.fromisoformat(state["observed_at"]) <= max_age:
+            row = state["observations"][0]
+            if (row.get("delivery_method") or "") == delivery_method:
+                latest.append(normalize(row,product_id))
     return {"exported":exported,"rejected":rejected,"ranking":rank(latest,product_id)}
