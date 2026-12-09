@@ -22,20 +22,25 @@ def search(query, limit=10):
 def candidates(payload):
     if not isinstance(payload, dict) or not isinstance(payload.get("graded"), list):
         raise ValueError("Unexpected Anchor Terminal search schema")
-    for group in ("graded", "indexed"):
+    for group in ("graded", "indexed", "registry"):
         for item in payload.get(group, []):
-            if not isinstance(item, dict) or not isinstance(item.get("slug"), str):
+            if not isinstance(item, dict):
                 continue
+            slug = item.get("slug") if group != "registry" else item.get("name")
+            if not isinstance(slug, str) or not slug:
+                continue
+            from src.provider_evaluation import evaluate
             score = item.get("score") if group == "graded" else None
             if isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 100:
                 score = None
-            yield {"slug": item["slug"], "name": item.get("name"),
+            yield {"slug": slug, "name": item.get("title") or item.get("name"),
                    "score": score, "grade": item.get("grade") if score is not None else None,
                    "price": item.get("priceSummary"), "auth": item.get("auth"),
                    "kind": item.get("kind"), "summary": item.get("summary"),
                    "transports": item.get("transports"), "where": item.get("where"),
                    "source": SOURCE, "source_url": BASE,
-                   "eu_coverage": "unverified", "status": "candidate"}
+                   "eu_coverage": "unverified", "status": "candidate",
+                   "listing_type": group, "smartprice_evaluation": evaluate({})}
 
 def discover(db, queries=QUERIES, fetch=search):
     rows = {}
