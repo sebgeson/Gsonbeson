@@ -3,7 +3,7 @@ from urllib.parse import urlsplit
 from datetime import datetime, timezone
 from src.offer_extraction import amount
 
-def tinyfish_fetch(client, parser=None, allowed_hosts=()):
+def tinyfish_fetch(client, parser=None, allowed_hosts=(), raw_reader=None):
     if parser is None:
         from src.automatic_offer_parser import parse
         parser=parse
@@ -26,6 +26,13 @@ def tinyfish_fetch(client, parser=None, allowed_hosts=()):
         if row.get("url")!=url or not final or not allowed(final) or not isinstance(row.get("text"),str):
             raise ValueError("Unexpected page response")
         data=parser(row,case)
+        if raw_reader is not None and (data.get("price") is None or data.get("product_id") is None):
+            try:
+                alternative=parser({**row,"text":raw_reader(final,allowed_hosts=hosts)},case)
+                if alternative.get("product_id")==case.get("product_id") and alternative.get("price") is not None:
+                    data=alternative
+            except (OSError,ValueError):
+                pass
         return {"data":data,"source_url":final,"observed":datetime.now(timezone.utc).isoformat()}
     return fetch
 
