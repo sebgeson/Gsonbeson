@@ -22,6 +22,8 @@ def parser():
     p.add_argument("--version",action="version",version=VERSION)
     p.add_argument("--db",default=os.getenv("SMARTPRICE_DB"))
     sub=p.add_subparsers(dest="command",required=True)
+    registry=sub.add_parser("registry")
+    registry.add_argument("action", choices=["discover", "report"])
     s=sub.add_parser("search")
     s.add_argument("query")
     c=sub.add_parser("compare")
@@ -87,6 +89,10 @@ def main(argv=None):
     args=parser().parse_args(argv)
     try:
         return_code = 0
+        if args.command=="registry":
+            from src.anchor_registry import main as registry_main
+            registry_main([args.action] + (["--db", args.db] if args.db else []))
+            return 0
         if args.command=="doctor":
             result={"version":VERSION,"python":sys.version.split()[0],
                     "configured":{k:bool(os.getenv(k)) for k in ENV},
