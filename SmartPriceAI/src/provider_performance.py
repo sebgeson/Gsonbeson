@@ -53,7 +53,7 @@ def summarize(observations, *, countries, currency, cost_target, latency_target)
             "median_seconds":median(durations) if durations else None,"p95_seconds":p95,
             "evidence":evidence}
 
-def store(db, provider, suite_id, policy_id, evidence, metrics, *, sync_client=None, destination=None):
+def store(db, provider, suite_id, policy_id, evidence, metrics):
     if not all(isinstance(v,str) and v.strip() for v in (provider,suite_id,policy_id)):
         raise ValueError("Missing comparison identity")
     result = evaluate(evidence)
@@ -63,9 +63,6 @@ def store(db, provider, suite_id, policy_id, evidence, metrics, *, sync_client=N
         db.execute("INSERT INTO provider_runs VALUES (?,?,?,?,?,?)",
                    (run_id,provider,suite_id,policy_id,datetime.now(timezone.utc).isoformat(),
                     json.dumps({"evaluation":result,"metrics":metrics,"evidence":evidence},allow_nan=False)))
-    if sync_client is not None:
-        from src.provider_sync import sync
-        sync(db, sync_client, destination)
     return run_id
 
 def ranking(db, suite_id, policy_id):
