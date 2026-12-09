@@ -5,7 +5,7 @@ from src.provider_benchmark import run_and_store
 
 def execute(cases, providers, fetch, verify, *, db, suite_id, policy_id,
             countries, currency, budget, cost_target, latency_target,
-            minimum_score=70, sync_client=None, destination=None):
+            minimum_score=70, sync_client=None, destination=None, strict_identity=False):
     from decimal import Decimal
     from src.provider_performance import nonnegative
     cases=list(cases)
@@ -25,7 +25,10 @@ def execute(cases, providers, fetch, verify, *, db, suite_id, policy_id,
         def attempt(pid):
             raw=fetch(pid,case)
             offer=extract(raw["data"],source_url=raw["source_url"],observed=raw["observed"])
-            offer["verified"]=(offer["total"] is not None and offer["currency"]==currency and verify(case,offer) is True)
+            if strict_identity:
+                from src.product_matching import match
+                offer["identity_match"]=match(case,raw["data"])
+            offer["verified"]=(not strict_identity or offer["identity_match"]["matched"]) and (offer["total"] is not None and offer["currency"]==currency and verify(case,offer) is True)
             return offer
         decision=route(providers,attempt,budget=remaining,currency=currency,minimum_score=minimum_score)
         remaining-=Decimal(decision["reserved_cost"])
