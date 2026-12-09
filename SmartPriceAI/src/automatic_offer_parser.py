@@ -59,7 +59,15 @@ def identity_fields(p):
     brand=p.get("brand")
     if isinstance(brand,dict):
         brand=brand.get("name")
-    return {"gtin":normalized[0] if normalized and None not in normalized and len(set(normalized))==1 else None,
+    offers=p.get("offers",[])
+    if isinstance(offers,dict):
+        offers=[offers]
+    conditions=[p.get("itemCondition")]
+    if isinstance(offers,list):
+        conditions.extend(o.get("itemCondition") for o in offers if isinstance(o,dict))
+    values={str(v).rsplit("/",1)[-1] for v in conditions if v is not None}
+    condition={"NewCondition":"new","UsedCondition":"used","RefurbishedCondition":"refurbished","DamagedCondition":"damaged"}.get(next(iter(values))) if len(values)==1 else None
+    return {"condition":condition,"gtin":normalized[0] if normalized and None not in normalized and len(set(normalized))==1 else None,
             "mpn":p.get("mpn"),"brand":brand,"pack_size":pack(str(p.get("name","")))}
 
 def parse(row,case):
