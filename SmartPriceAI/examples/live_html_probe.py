@@ -20,7 +20,7 @@ def main():
             result["parsed"]=parse({"text":html},{"product_id":product_id})
             result["status"]="parsed"
         except (OSError,ValueError) as exc:
-            result.update(status="blocked_or_failed",error_type=type(exc).__name__,http_status=getattr(exc,"code",None))
+            result.update(status="blocked_or_failed",error_type=type(exc).__name__,http_status=getattr(exc,"code",None),stage=getattr(exc,"probe_stage",None))
         print(json.dumps(result,ensure_ascii=True),flush=True)
 if __name__=="__main__":
     main()
