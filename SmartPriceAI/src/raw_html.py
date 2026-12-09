@@ -21,7 +21,15 @@ def read_html(url, *, allowed_hosts, opener=None):
                 raise ValueError("Response too large")
             return raw.decode(response.headers.get_content_charset() or "utf-8",errors="replace")
     robots=RobotFileParser()
-    robots.parse(read("https://"+p.hostname+"/robots.txt",{"text/plain"}).splitlines())
+    try:
+        robots.parse(read("https://"+p.hostname+"/robots.txt",{"text/plain"}).splitlines())
+    except OSError as exc:
+        exc.probe_stage="robots"
+        raise
     if not robots.can_fetch(AGENT,url):
         raise ValueError("Robots disallows access")
-    return read(url,{"text/html","application/xhtml+xml"})
+    try:
+        return read(url,{"text/html","application/xhtml+xml"})
+    except OSError as exc:
+        exc.probe_stage="product"
+        raise
