@@ -17,14 +17,23 @@ def create_app(load_offers):
                 query=params.get("q",[""])[0]
                 if len(currency)!=3 or not currency.isascii() or not currency.isalpha() or currency!=currency.upper() or len(query)>200:
                     raise ValueError("invalid query")
-                rows=results(load_offers(),currency=currency,query=query)
+                if any(len(v)!=1 for v in params.values()):
+                    raise ValueError("duplicate query parameter")
+                try:
+                    rows=results(load_offers(),currency=currency,query=query)
+                except Exception as exc:
+                    raise RuntimeError("offer storage unavailable") from exc
                 fields=("product_id","total","currency","price","shipping","stock","source_url","observed")
                 body={"offers":[{k:r.get(k) for k in fields} for r in rows]}
         except ValueError:
             status,body="400 Bad Request",{"error":"invalid_query"}
         except Exception:
             status,body="500 Internal Server Error",{"error":"unavailable"}
-        data=json.dumps(body,ensure_ascii=False).encode("utf-8")
+        try:
+            data=json.dumps(body,ensure_ascii=False,allow_nan=False).encode("utf-8")
+        except (TypeError,ValueError,UnicodeError):
+            status="500 Internal Server Error"
+            data=b\'{"error":"unavailable"}\'
         start_response(status,[("Content-Type","application/json; charset=utf-8"),("Content-Length",str(len(data))),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff")])
         return [data]
     return app
