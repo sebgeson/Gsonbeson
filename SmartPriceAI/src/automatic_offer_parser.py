@@ -44,10 +44,10 @@ def nodes(x):
 
 def typed(x,name):
     t=x.get("@type",[])
-    return name in [v.rsplit("/",1)[-1] for v in ([t] if isinstance(t,str) else t) if isinstance(v,str)]
+    return name in [v.rsplit("/",1)[-1] for v in ([t] if isinstance(t,str) else t if isinstance(t,list) else []) if isinstance(v,str)]
 
 def pack(text):
-    values={int(v) for v in re.findall(r"\b(\d+)\s*(?:pcs\b|pack\b|st\b)|", "") if v} if False else set()
+    values=set()
     for pattern in (r"\b(\d+)\s*(?:pcs\b|pack\b|st\b)",r"\bpack of\s+(\d+)\b"):
         values.update(int(v) for v in re.findall(pattern,text,re.I))
     return next(iter(values)) if len(values)==1 and min(values)>0 else None
@@ -70,6 +70,8 @@ def parse(row,case):
     offers=p.get("offers",[])
     if isinstance(offers,dict):
         offers=[offers]
+    if not isinstance(offers,list):
+        offers=[]
     offers=[o for o in offers if isinstance(o,dict) and typed(o,"Offer")]
     o=offers[0] if len(offers)==1 else {}
     def meta(*keys):
