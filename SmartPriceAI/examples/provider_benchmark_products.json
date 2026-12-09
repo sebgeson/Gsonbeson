@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "status": "draft_reference_catalog",
+  "version": 2,
+  "status": "source_matched_catalog_not_verified_offers",
   "cases": [
     {
       "id": "P01",
@@ -10,8 +10,10 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "retailer_match",
+      "condition": "new",
+      "source_url": "https://www.mister-auto.se/oljefilter-bosch-030-0451103314-p/",
+      "observed_date": "2026-12-09"
     },
     {
       "id": "P02",
@@ -21,19 +23,24 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "manufacturer_match",
+      "condition": "new",
+      "source_url": "https://mann-filter.com/mea-en/catalogue/search-results/product.html/hu819x_mann-filter.html",
+      "observed_date": "2026-12-09",
+      "gtin": "4011558290900"
     },
     {
       "id": "P03",
       "category": "bil",
       "query": "Bosch Aerotwin A 863 S",
-      "product_id": "A 863 S",
+      "product_id": "3397007863",
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "retailer_match",
+      "condition": "new",
+      "source_url": "https://autodoc.se/bosch/7282764?golf-vii-5g1-be1=",
+      "observed_date": "2026-12-09"
     },
     {
       "id": "P04",
@@ -43,8 +50,11 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "manufacturer_catalog_match",
+      "condition": "new",
+      "source_url": "https://ngk.com/ngk-6962-bkr6e-v-power-spark-plug",
+      "observed_date": "2026-12-09",
+      "alternate_id": "6962"
     },
     {
       "id": "P05",
@@ -54,8 +64,11 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "variant_required",
+      "condition": "new",
+      "source_url": "https://fybmarine.shop/yanmar-3gm30f-impeller-part-number-124223-42092",
+      "observed_date": "2026-12-09",
+      "candidate_id": "124223-42092"
     },
     {
       "id": "P06",
@@ -65,8 +78,10 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "variant_required",
+      "condition": "new",
+      "source_url": "https://www.yamahaparts.au/yamaha-genuine-parts/hp/40",
+      "observed_date": "2026-12-09"
     },
     {
       "id": "P07",
@@ -76,8 +91,10 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "manufacturer_model_match",
+      "condition": "new",
+      "source_url": "https://buy.garmin.com/en-US/digital/prod8107.html",
+      "observed_date": "2026-12-09"
     },
     {
       "id": "P08",
@@ -87,8 +104,10 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "manufacturer_match",
+      "condition": "new",
+      "source_url": "https://makita.co.nz/products/model/DDF484Z",
+      "observed_date": "2026-12-09"
     },
     {
       "id": "P09",
@@ -98,30 +117,37 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "manufacturer_match",
+      "condition": "new",
+      "source_url": "https://makita.co.nz/products/model/DTD153",
+      "observed_date": "2026-12-09"
     },
     {
       "id": "P10",
       "category": "verktyg",
       "query": "Bosch GSR 18V-55",
-      "product_id": "GSR 18V-55",
+      "product_id": null,
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "variant_required",
+      "condition": "new",
+      "source_url": "https://www.bosch-professional.com/se/sv/products/gsr-18v-55-06019H5200",
+      "observed_date": "2026-12-09",
+      "candidate_id": "06019H5200"
     },
     {
       "id": "P11",
       "category": "verktyg",
       "query": "DeWalt DCD796N",
-      "product_id": "DCD796N",
+      "product_id": "DCD796N-XJ",
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "retailer_match",
+      "condition": "new",
+      "source_url": "https://angliatoolcentre.co.uk/dewalt-dcd796n-xj-18v-brushless-combi-hammer-drill-body-only-pid48120.html",
+      "observed_date": "2026-12-09"
     },
     {
       "id": "P12",
@@ -131,19 +157,28 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "variant_required",
+      "condition": "new",
+      "source_url": "https://k-bygg.se/produkt/traskruv-essve-essdrive-forsankt-rostfri-a2-5x80/7317761880028",
+      "observed_date": "2026-12-09",
+      "candidate_gtins": [
+        "7317761880028",
+        "7317761846345"
+      ]
     },
     {
       "id": "P13",
       "category": "bygg",
       "query": "Sika Sikaflex-221 300 ml",
-      "product_id": "Sikaflex-221",
+      "product_id": null,
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "variant_required",
+      "condition": "new",
+      "source_url": "https://baustoff-held.de/nl/Sika-Sikaflex-221-PU-lijm-en-afdichtmiddel-sterk-hechtend-overschilderbaar-300-ml-zwart",
+      "observed_date": "2026-12-09",
+      "candidate_id": "1389"
     },
     {
       "id": "P14",
@@ -153,8 +188,10 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "manufacturer_match",
+      "condition": "new",
+      "source_url": "https://wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-413",
+      "observed_date": "2026-12-09"
     },
     {
       "id": "P15",
@@ -164,8 +201,11 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "retailer_gtin_match",
+      "condition": "new",
+      "source_url": "https://www.electrokit.com/raspberry-pi-5-/8gb",
+      "observed_date": "2026-12-09",
+      "notes": "Retailers disagree on MPN SC1112 vs SC1432; GTIN agrees."
     },
     {
       "id": "P16",
@@ -175,19 +215,23 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "manufacturer_model_match",
+      "condition": "new",
+      "source_url": "https://raspberrypi.com/products/raspberry-pi-zero-2-w",
+      "observed_date": "2026-12-09"
     },
     {
       "id": "P17",
       "category": "elektronik",
       "query": "Samsung 990 PRO 1TB",
-      "product_id": "990 PRO",
+      "product_id": "MZ-V9P1T0BW",
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "manufacturer_match",
+      "condition": "new",
+      "source_url": "https://images.samsung.com/is/content/samsung/assets/pl/regulaminy_2025/Produkty_Samsung_ze_zwrotem_od_5_do_7_Rewards_22.07-31.07.2025.pdf#page=51",
+      "observed_date": "2026-12-09"
     },
     {
       "id": "P18",
@@ -197,8 +241,10 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "variant_required",
+      "condition": "new",
+      "source_url": "https://espboards.dev/esp32/esp32doit-devkit-v1",
+      "observed_date": "2026-12-09"
     },
     {
       "id": "P19",
@@ -208,19 +254,24 @@
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "used"
+      "reference_status": "used_listing_candidate",
+      "condition": "used",
+      "source_url": "https://gpsuite.fr/en/home/2298-garmin-gpsmap-525-in-good-condition-marine-chart-accessories.html",
+      "observed_date": "2026-12-09",
+      "notes": "Listing snippet EUR 150, not verified live or comparable including accessories."
     },
     {
       "id": "P20",
       "category": "övrigt",
       "query": "Victron Blue Smart IP65 12/10",
-      "product_id": "12/10",
+      "product_id": "BPC121031064R",
       "price": null,
       "shipping": null,
       "currency": null,
-      "reference_status": "unverified",
-      "condition": "new"
+      "reference_status": "retailer_match",
+      "condition": "new",
+      "source_url": "https://offgridtec.com/en/victron-blue-smart-ip65-12-10-12v-230v-battery-charger.html",
+      "observed_date": "2026-12-09"
     }
   ]
 }
