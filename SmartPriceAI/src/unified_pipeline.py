@@ -9,6 +9,12 @@ def execute(cases, providers, fetch, verify, *, db, suite_id, policy_id,
     from decimal import Decimal
     from src.provider_performance import nonnegative
     cases=list(cases)
+    countries=tuple(countries)
+    from src.provider_performance import EU
+    if not countries or not set(countries)<=EU or not currency or nonnegative(cost_target)==0 or nonnegative(latency_target)==0:
+        raise ValueError("Invalid benchmark policy")
+    if not all(isinstance(v,str) and v.strip() for v in (suite_id,policy_id)):
+        raise ValueError("Missing benchmark identity")
     providers=list(providers)
     if len({p["id"] for p in providers})!=len(providers):
         raise ValueError("Duplicate provider")
@@ -19,7 +25,7 @@ def execute(cases, providers, fetch, verify, *, db, suite_id, policy_id,
         def attempt(pid):
             raw=fetch(pid,case)
             offer=extract(raw["data"],source_url=raw["source_url"],observed=raw["observed"])
-            offer["verified"]=verify(case,offer) is True
+            offer["verified"]=(offer["total"] is not None and offer["currency"]==currency and verify(case,offer) is True)
             return offer
         decision=route(providers,attempt,budget=remaining,currency=currency,minimum_score=minimum_score)
         remaining-=Decimal(decision["reserved_cost"])
