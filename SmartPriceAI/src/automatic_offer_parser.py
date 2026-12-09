@@ -52,6 +52,16 @@ def pack(text):
         values.update(int(v) for v in re.findall(pattern,text,re.I))
     return next(iter(values)) if len(values)==1 and min(values)>0 else None
 
+def identity_fields(p):
+    from src.product_matching import gtin
+    codes=[p[k] for k in ("gtin","gtin8","gtin12","gtin13","gtin14") if p.get(k) is not None]
+    normalized=[gtin(v) for v in codes]
+    brand=p.get("brand")
+    if isinstance(brand,dict):
+        brand=brand.get("name")
+    return {"gtin":normalized[0] if normalized and None not in normalized and len(set(normalized))==1 else None,
+            "mpn":p.get("mpn"),"brand":brand,"pack_size":pack(str(p.get("name","")))}
+
 def parse(row,case):
     raw=row.get("text","")
     if not isinstance(raw,str) or len(raw)>2_000_000:
@@ -66,6 +76,10 @@ def parse(row,case):
             continue
     expected=case.get("product_id")
     matching=[p for p in products if expected and expected in (p.get("mpn"),p.get("sku"),p.get("gtin"),p.get("gtin13"))]
+    strict=any(case.get(k) is not None for k in ("gtin","mpn","brand"))
+    if strict:
+        from src.product_matching import match
+        matching=[p for p in products if match(case,identity_fields(p))["matched"]]
     p=matching[0] if len(matching)==1 else {}
     offers=p.get("offers",[])
     if isinstance(offers,dict):
@@ -77,8 +91,8 @@ def parse(row,case):
     def meta(*keys):
         values=set().union(*(page.meta.get(k,set()) for k in keys))
         return next(iter(values)) if len(values)==1 else None
-    identity=expected if p else None
-    if not products and expected and meta("mpn","product:retailer_item_id","sku")==expected:
+    identity=(expected or case.get("gtin") or case.get("mpn")) if p else None
+    if not strict and not products and expected and meta("mpn","product:retailer_item_id","sku")==expected:
         identity=expected
     name=p.get("name") or row.get("title") or ""
     quantity=pack(str(name))
@@ -93,4 +107,4 @@ def parse(row,case):
     spec=o.get("priceSpecification")
     tax=spec.get("valueAddedTaxIncluded") if isinstance(spec,dict) and type(spec.get("valueAddedTaxIncluded")) is bool else None
     stock={"InStock":"in_stock","OutOfStock":"out_of_stock","PreOrder":"preorder"}.get(str(o.get("availability","")).rsplit("/",1)[-1])
-    return {"product_id":identity,"variant":variant,"price":amount(price),"currency":currency,"vat_included":tax,"shipping":None,"stock":stock}
+    return {**(identity_fields(p) if p else {}),"product_id":identity,"variant":variant,"price":amount(price),"currency":currency,"vat_included":tax,"shipping":None,"stock":stock}
