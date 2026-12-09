@@ -33,7 +33,7 @@ def create_app(load_offers):
             data=json.dumps(body,ensure_ascii=False,allow_nan=False).encode("utf-8")
         except (TypeError,ValueError,UnicodeError):
             status="500 Internal Server Error"
-            data=b\'{"error":"unavailable"}\'
+            data=b'{"error":"unavailable"}'
         start_response(status,[("Content-Type","application/json; charset=utf-8"),("Content-Length",str(len(data))),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff")])
         return [data]
     return app
