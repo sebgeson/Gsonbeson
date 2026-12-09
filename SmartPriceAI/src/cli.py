@@ -22,6 +22,10 @@ def parser():
     p.add_argument("--version",action="version",version=VERSION)
     p.add_argument("--db",default=os.getenv("SMARTPRICE_DB"))
     sub=p.add_subparsers(dest="command",required=True)
+    registry=sub.add_parser("registry")
+    registry.add_argument("action", choices=["discover", "report"])
+    ps=sub.add_parser("provider-sync")
+    ps.add_argument("--status",action="store_true")
     s=sub.add_parser("search")
     s.add_argument("query")
     c=sub.add_parser("compare")
@@ -41,7 +45,7 @@ def parser():
     q.add_argument("action",choices=["status","flush"])
     q.add_argument("--international",action="store_true")
     doctor = sub.add_parser("doctor")
-    doctor.add_argument("--sheets", choices=["domestic", "international"],
+    doctor.add_argument("--sheets", choices=["domestic", "international", "provider"],
                         help="authenticate and check the selected Google Sheets header")
     return p
 
@@ -65,6 +69,13 @@ def check_sheets(target):
     except APIError as exc:
         return {"ok": False, "stage": "oauth", "http_status": exc.status}
 
+    if target == "provider":
+        from src.provider_sync import ProviderSheets, HEADERS
+        try:
+            rows = ProviderSheets(destination, lambda: access_token).read_history()
+            return {"ok": bool(rows and rows[0] == HEADERS), "header_columns": len(rows[0]) if rows else 0}
+        except APIError as exc:
+            return {"ok": False, "stage": "sheet_read", "http_status": exc.status}
     if target == "international":
         from providers.http_clients import InternationalSheetsClient
         from src.international_store import HEADERS
@@ -87,7 +98,23 @@ def main(argv=None):
     args=parser().parse_args(argv)
     try:
         return_code = 0
-        if args.command=="doctor":
+        if args.command=="registry":
+            from src.anchor_registry import main as registry_main
+            registry_main([args.action] + (["--db", args.db] if args.db else []))
+            return 0
+        if args.command=="provider-sync":
+            from src.provider_sync import ProviderSheets, sync
+            path=Path(args.db).expanduser() if args.db else Path.home()/".smartprice"/"history.db"
+            if not path.is_file():
+                raise ValueError("Benchmark database not found")
+            with closing(sqlite3.connect(path,timeout=60)) as db:
+                if args.status:
+                    exists=db.execute("SELECT 1 FROM sqlite_master WHERE name=\'provider_sync_log\'").fetchone()
+                    result={"log":db.execute("SELECT * FROM provider_sync_log ORDER BY rowid DESC LIMIT 20").fetchall() if exists else []}
+                else:
+                    destination=os.getenv("SMARTPRICE_SPREADSHEET_ID")
+                    result=sync(db,ProviderSheets(destination,RefreshTokenProvider.from_env()),destination)
+        elif args.command=="doctor":
             result={"version":VERSION,"python":sys.version.split()[0],
                     "configured":{k:bool(os.getenv(k)) for k in ENV},
                     "network_checked":False}
