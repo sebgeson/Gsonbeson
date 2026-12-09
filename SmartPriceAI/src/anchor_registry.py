@@ -2,7 +2,7 @@
 import argparse
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -53,6 +53,10 @@ def discover(db, queries=QUERIES, fetch=search):
     changes = []
     with db:
         db.execute("CREATE TABLE IF NOT EXISTS anchor_history (slug TEXT, observed TEXT, data TEXT, PRIMARY KEY(slug, observed))")
+        db.execute("BEGIN IMMEDIATE")
+        latest = db.execute("SELECT max(observed) FROM anchor_history").fetchone()[0]
+        if latest and stamp <= latest:
+            stamp = (datetime.fromisoformat(latest) + timedelta(microseconds=1)).isoformat()
         for slug, row in rows.items():
             previous = db.execute("SELECT data FROM anchor_history WHERE slug=? ORDER BY observed DESC LIMIT 1", (slug,)).fetchone()
             data = json.dumps(row, sort_keys=True)
