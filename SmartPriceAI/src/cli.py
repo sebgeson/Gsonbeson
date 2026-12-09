@@ -45,7 +45,7 @@ def parser():
     q.add_argument("action",choices=["status","flush"])
     q.add_argument("--international",action="store_true")
     doctor = sub.add_parser("doctor")
-    doctor.add_argument("--sheets", choices=["domestic", "international"],
+    doctor.add_argument("--sheets", choices=["domestic", "international", "provider"],
                         help="authenticate and check the selected Google Sheets header")
     return p
 
@@ -69,6 +69,13 @@ def check_sheets(target):
     except APIError as exc:
         return {"ok": False, "stage": "oauth", "http_status": exc.status}
 
+    if target == "provider":
+        from src.provider_sync import ProviderSheets, HEADERS
+        try:
+            rows = ProviderSheets(destination, lambda: access_token).read_history()
+            return {"ok": bool(rows and rows[0] == HEADERS), "header_columns": len(rows[0]) if rows else 0}
+        except APIError as exc:
+            return {"ok": False, "stage": "sheet_read", "http_status": exc.status}
     if target == "international":
         from providers.http_clients import InternationalSheetsClient
         from src.international_store import HEADERS
