@@ -47,7 +47,9 @@ def run_and_store(cases, fetch, *, db, provider, suite_id, policy_id,
                   countries, currency, cost_target, latency_target,
                   sync_client=None, destination=None, max_calls=20):
     """Persist completed benchmark; optional export never repeats provider calls."""
+    import sqlite3
     from src.provider_performance import summarize, store
+    countries = tuple(countries)
     if any(c.get("country") not in countries for c in cases):
         raise ValueError("Case outside country scope")
     result = run(cases, fetch, max_calls=max_calls)
@@ -65,6 +67,6 @@ def run_and_store(cases, fetch, *, db, provider, suite_id, policy_id,
         from src.provider_sync import sync
         try:
             result["sync"] = sync(db,sync_client,destination)
-        except (RuntimeError,ValueError,OSError) as exc:
+        except (RuntimeError,ValueError,OSError,sqlite3.Error) as exc:
             result["sync"] = {"status":"failed","error_type":type(exc).__name__}
     return result
