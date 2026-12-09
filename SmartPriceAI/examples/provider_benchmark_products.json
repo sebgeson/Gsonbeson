@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "status": "draft_reference_catalog",
+  "cases": [
+    {
+      "id": "P01",
+      "category": "bil",
+      "query": "Bosch P3314",
+      "product_id": "0451103314",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P02",
+      "category": "bil",
+      "query": "MANN HU 819 x",
+      "product_id": "HU 819 x",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P03",
+      "category": "bil",
+      "query": "Bosch Aerotwin A 863 S",
+      "product_id": "A 863 S",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P04",
+      "category": "bil",
+      "query": "NGK BKR6E",
+      "product_id": "BKR6E",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P05",
+      "category": "båt",
+      "query": "Yanmar 3GM30F impeller",
+      "product_id": null,
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P06",
+      "category": "båt",
+      "query": "Yamaha 40 hk impeller",
+      "product_id": null,
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P07",
+      "category": "båt",
+      "query": "Garmin GPSMAP 525",
+      "product_id": "GPSMAP 525",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P08",
+      "category": "verktyg",
+      "query": "Makita DDF484Z",
+      "product_id": "DDF484Z",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P09",
+      "category": "verktyg",
+      "query": "Makita DTD153Z",
+      "product_id": "DTD153Z",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P10",
+      "category": "verktyg",
+      "query": "Bosch GSR 18V-55",
+      "product_id": "GSR 18V-55",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P11",
+      "category": "verktyg",
+      "query": "DeWalt DCD796N",
+      "product_id": "DCD796N",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P12",
+      "category": "bygg",
+      "query": "ESSVE träskruv 5x80",
+      "product_id": null,
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P13",
+      "category": "bygg",
+      "query": "Sika Sikaflex-221 300 ml",
+      "product_id": "Sikaflex-221",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P14",
+      "category": "bygg",
+      "query": "Wago 221-413",
+      "product_id": "221-413",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P15",
+      "category": "elektronik",
+      "query": "Raspberry Pi 5 8GB",
+      "product_id": "5056561803326",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P16",
+      "category": "elektronik",
+      "query": "Raspberry Pi Zero 2 W",
+      "product_id": "Zero 2 W",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P17",
+      "category": "elektronik",
+      "query": "Samsung 990 PRO 1TB",
+      "product_id": "990 PRO",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P18",
+      "category": "elektronik",
+      "query": "ESP32 DevKit V1",
+      "product_id": null,
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    },
+    {
+      "id": "P19",
+      "category": "begagnat",
+      "query": "Garmin GPSMAP 525 begagnad",
+      "product_id": "GPSMAP 525",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "used"
+    },
+    {
+      "id": "P20",
+      "category": "övrigt",
+      "query": "Victron Blue Smart IP65 12/10",
+      "product_id": "12/10",
+      "price": null,
+      "shipping": null,
+      "currency": null,
+      "reference_status": "unverified",
+      "condition": "new"
+    }
+  ]
+}
