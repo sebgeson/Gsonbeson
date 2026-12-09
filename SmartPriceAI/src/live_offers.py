@@ -3,7 +3,10 @@ from urllib.parse import urlsplit
 from datetime import datetime, timezone
 from src.offer_extraction import amount
 
-def tinyfish_fetch(client, parser, allowed_hosts):
+def tinyfish_fetch(client, parser=None, allowed_hosts=()):
+    if parser is None:
+        from src.automatic_offer_parser import parse
+        parser=parse
     hosts=frozenset(allowed_hosts)
     def allowed(url):
         p=urlsplit(url)
