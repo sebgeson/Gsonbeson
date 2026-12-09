@@ -24,6 +24,8 @@ def parser():
     sub=p.add_subparsers(dest="command",required=True)
     registry=sub.add_parser("registry")
     registry.add_argument("action", choices=["discover", "report"])
+    ps=sub.add_parser("provider-sync")
+    ps.add_argument("--status",action="store_true")
     s=sub.add_parser("search")
     s.add_argument("query")
     c=sub.add_parser("compare")
@@ -93,7 +95,19 @@ def main(argv=None):
             from src.anchor_registry import main as registry_main
             registry_main([args.action] + (["--db", args.db] if args.db else []))
             return 0
-        if args.command=="doctor":
+        if args.command=="provider-sync":
+            from src.provider_sync import ProviderSheets, sync
+            path=Path(args.db).expanduser() if args.db else Path.home()/".smartprice"/"history.db"
+            if not path.is_file():
+                raise ValueError("Benchmark database not found")
+            with closing(sqlite3.connect(path,timeout=60)) as db:
+                if args.status:
+                    exists=db.execute("SELECT 1 FROM sqlite_master WHERE name=\'provider_sync_log\'").fetchone()
+                    result={"log":db.execute("SELECT * FROM provider_sync_log ORDER BY rowid DESC LIMIT 20").fetchall() if exists else []}
+                else:
+                    destination=os.getenv("SMARTPRICE_SPREADSHEET_ID")
+                    result=sync(db,ProviderSheets(destination,RefreshTokenProvider.from_env()),destination)
+        elif args.command=="doctor":
             result={"version":VERSION,"python":sys.version.split()[0],
                     "configured":{k:bool(os.getenv(k)) for k in ENV},
                     "network_checked":False}
