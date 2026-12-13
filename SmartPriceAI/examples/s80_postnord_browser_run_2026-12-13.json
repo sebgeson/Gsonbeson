@@ -1,0 +1,20 @@
+{
+  "start": "2026-12-13T22:42:29.577Z",
+  "browser_profile_isolation_verified": false,
+  "started_from_empty_test_carts": true,
+  "manual_corrections_during_run": 0,
+  "results": [
+    {
+      "merchant": "mekanika.se", "sku": "GL-7506", "physical": 2, "orderQuantity": 2,
+      "postcode": "45530", "delivery": "PostNord Service Point", "currency": "SEK",
+      "vat_included": true, "stock": "in_stock",
+      "goods": 24, "shipping": 39, "total": 63, "observed": "2026-12-13T22:42:32.387Z"
+    },
+    {
+      "merchant": "oljemagasinet.se", "sku": "OSR-750602B", "physical": 2, "orderQuantity": 1,
+      "postcode": "45530", "delivery": "PostNord Service Point", "point": "Ica Nära Munkedalshallen",
+      "currency": "SEK", "vat_included": true, "stock": "in_stock",
+      "goods": 19, "shipping": 69, "total": 88, "observed": "2026-12-13T22:42:33.272Z"
+    }
+  ]
+}

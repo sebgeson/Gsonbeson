@@ -1,0 +1,36 @@
+[
+  {
+    "product_id": "6T46720",
+    "brand": "LPR",
+    "identity_match": {"matched": true},
+    "verified": true,
+    "currency": "SEK",
+    "price": "53",
+    "shipping": "100",
+    "vat_included": true,
+    "total": "153",
+    "stock": "in_stock",
+    "source_url": "https://www.ak24.se/sv/bildelar/lpr-6t46720",
+    "observed": "2026-12-13",
+    "quantity": 1,
+    "postcode": "45530",
+    "delivery_method": "PostNord paketbox"
+  },
+  {
+    "product_id": "6T46720",
+    "brand": "LPR",
+    "identity_match": {"matched": true},
+    "verified": false,
+    "currency": "SEK",
+    "price": "79",
+    "shipping": null,
+    "vat_included": true,
+    "total": null,
+    "stock": "in_stock",
+    "source_url": "https://www.trodo.se/bromsslang-lpr-6t46720",
+    "observed": "2026-12-13",
+    "quantity": 1,
+    "postcode": "45530",
+    "delivery_method": "PostNord paketbox"
+  }
+]

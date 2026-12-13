@@ -1,0 +1,80 @@
+[
+  {
+    "product_id": "7506",
+    "brand": "OSRAM",
+    "identity_match": {
+      "matched": true
+    },
+    "verified": true,
+    "currency": "SEK",
+    "price": "9",
+    "shipping": "100",
+    "vat_included": true,
+    "total": "118",
+    "stock": "in_stock",
+    "source_url": "https://www.ak24.se/sv/bildelar/osram-7506",
+    "observed": "2026-12-13",
+    "quantity": 2,
+    "postcode": "45530",
+    "delivery_method": "PostNord hemleverans"
+  },
+  {
+    "product_id": "7506",
+    "brand": "OSRAM",
+    "identity_match": {
+      "matched": true
+    },
+    "verified": false,
+    "currency": "SEK",
+    "price": "9",
+    "shipping": "149",
+    "vat_included": true,
+    "total": null,
+    "stock": "in_stock",
+    "source_url": "https://vorto.se/reservdel/osram-646/7506",
+    "observed": "2026-12-13",
+    "quantity": 2,
+    "postcode": "45530",
+    "delivery_method": "PostNord hemleverans",
+    "historical_checkout_total": "167",
+    "preliminary_reason": "pack_quantity_unconfirmed_or_mismatch"
+  },
+  {
+    "product_id": "7506",
+    "brand": "OSRAM",
+    "identity_match": {
+      "matched": true
+    },
+    "verified": false,
+    "currency": "SEK",
+    "price": "5.28",
+    "shipping": null,
+    "vat_included": true,
+    "total": null,
+    "stock": "in_stock",
+    "source_url": "https://iparts.se/parts/info/osram/7506",
+    "observed": "2026-12-13",
+    "quantity": 2,
+    "postcode": "45530",
+    "delivery_method": "PostNord hemleverans"
+  },
+  {
+    "product_id": "7506",
+    "brand": "OSRAM",
+    "identity_match": {
+      "matched": true
+    },
+    "verified": false,
+    "currency": "SEK",
+    "price": "25",
+    "shipping": null,
+    "vat_included": true,
+    "total": null,
+    "stock": "in_stock",
+    "source_url": "https://www.mekonomen.se/glodlampa-osram-10021848",
+    "observed": "2026-12-13",
+    "quantity": 2,
+    "postcode": "45530",
+    "delivery_method": "PostNord hemleverans"
+  }
+]
