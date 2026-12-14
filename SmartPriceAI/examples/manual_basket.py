@@ -91,22 +91,33 @@ def search_links(basket):
     ]
 
 
-def collect_basket(ask=input, *, delivery=SERVICE):
-    postal = ask("Svenskt postnummer för leverans: ").replace(" ", "")
-    if not re.fullmatch(r"[0-9]{5}", postal):
-        raise ValueError("Ange ett svenskt postnummer med fem siffror.")
-    n = ask("Antal olika artiklar (1–50): ").strip()
-    if not re.fullmatch(r"[1-9][0-9]?", n) or not 1 <= int(n) <= 50:
-        raise ValueError("Ange mellan 1 och 50 artiklar.")
+def collect_basket(ask=input, *, delivery=SERVICE, say=print):
+    """Retry invalid fields without losing the list in progress."""
+    def prompt(label, is_valid, error, *, clean=str.strip):
+        while True:
+            value = clean(ask(label))
+            if is_valid(value):
+                return value
+            say(error)
+
+    postal = prompt("Svenskt postnummer för leverans: ",
+                    lambda value: re.fullmatch(r"[0-9]{5}", value),
+                    "Ange ett svenskt postnummer med fem siffror.",
+                    clean=lambda value: value.replace(" ", ""))
+    n = prompt("Antal olika artiklar (1–50): ",
+               lambda value: re.fullmatch(r"[1-9][0-9]?", value) and int(value) <= 50,
+               "Ange mellan 1 och 50 artiklar.")
     rows = {}
     for i in range(1, int(n) + 1):
-        sku = ask(f"Exakt artikelnummer {i}: ").strip()
-        if sku.casefold() in {key.casefold() for key in rows}:
-            raise ValueError("Dubblerat artikelnummer.")
-        brand = ask("Märke: ").strip()
-        qty = ask("Fysiskt antal (inte antal förpackningar): ").strip()
-        if not re.fullmatch(r"[1-9][0-9]{0,3}", qty):
-            raise ValueError("Ogiltigt fysiskt antal.")
+        while True:
+            sku = prompt(f"Exakt artikelnummer {i}: ", _ID.fullmatch, "Ogiltigt artikelnummer.").casefold()
+            if sku not in rows:
+                break
+            say("Dubblerat artikelnummer.")
+        brand = prompt("Märke: ", _BRAND.fullmatch, "Ogiltigt märke.")
+        qty = prompt("Fysiskt antal (inte antal förpackningar): ",
+                     lambda value: re.fullmatch(r"[1-9][0-9]{0,3}", value),
+                     "Ogiltigt fysiskt antal.")
         rows[sku] = {"brand": brand, "quantity": int(qty)}
     data = {"postcode": postal, "items": rows}
     if delivery != SERVICE:

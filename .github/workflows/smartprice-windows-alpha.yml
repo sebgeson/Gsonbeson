@@ -1,0 +1,51 @@
+name: SmartPrice Windows alpha ZIP
+on:
+  push:
+    paths:
+      - '.github/workflows/smartprice-windows-alpha.yml'
+      - 'SmartPriceAI/packaging/windows-alpha/**'
+      - 'SmartPriceAI/scripts/*windows_alpha*.py'
+      - 'SmartPriceAI/examples/**'
+      - 'SmartPriceAI/src/**'
+      - 'SmartPriceAI/providers/**'
+  pull_request:
+    paths:
+      - '.github/workflows/smartprice-windows-alpha.yml'
+      - 'SmartPriceAI/packaging/windows-alpha/**'
+      - 'SmartPriceAI/scripts/*windows_alpha*.py'
+      - 'SmartPriceAI/examples/**'
+      - 'SmartPriceAI/src/**'
+      - 'SmartPriceAI/providers/**'
+permissions:
+  contents: read
+jobs:
+  verify-windows-alpha:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: SmartPriceAI
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Build exact offline ZIP twice
+        run: |
+          $revision = (git rev-parse HEAD).Trim()
+          python -B scripts/build_windows_alpha.py --out package --revision $revision
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B scripts/build_windows_alpha.py --out confirmation --revision $revision
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $first = (Get-ChildItem -LiteralPath package -Filter '*.zip').FullName
+          $second = (Get-ChildItem -LiteralPath confirmation -Filter '*.zip').FullName
+          if ((Get-FileHash -LiteralPath $first).Hash -ne (Get-FileHash -LiteralPath $second).Hash) { throw 'Non-reproducible ZIP' }
+      - name: Verify the unpacked archive, Windows launchers and SHA-256
+        run: |
+          $revision = (git rev-parse HEAD).Trim()
+          $zip = (Get-ChildItem -LiteralPath package -Filter '*.zip').FullName
+          python -B scripts/test_windows_alpha_package.py $zip --revision $revision --require-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

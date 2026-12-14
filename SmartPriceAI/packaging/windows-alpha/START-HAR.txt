@@ -1,0 +1,63 @@
+SMARTPRICE AI · PRIVAT ALFATEST
+Källkod: @REVISION@
+Paketrevision: CI-byggt offlineprov. Materialet är enbart för test.
+
+SNABBTEST PÅ WINDOWS
+1. Packa upp hela ZIP-filen. Python 3.10 eller senare måste vara
+   installerat som py.exe eller python.exe. Inga extra paket behövs.
+2. Dubbelklicka Starta-Alfatest.cmd. Om webbläsaren inte öppnas,
+   kopiera adressen http://127.0.0.1:... som skrivs i fönstret.
+3. Två artiklar syns: Provmarke DEMO-A17 × 2 och DEMO-B42 × 3.
+   Två giltiga testkassor: 240 kr är lägst; den andra kostar 250 kr.
+4. Klicka Utgången testkassa. 240 kr ska försvinna som alternativ och
+   250 kr ska vara kvar. Det ska stå enda kompletta alternativet, inte
+   lägsta pris mellan två butiker.
+5. Klicka Offertprov. Det ska visa 30 av 30 prov godkända.
+   Stäng med Ctrl+C i terminalen när du är klar.
+
+Testkassorna är påhittade. Butiksnamnen är platshållare för butik A/B.
+Postnummer 12345 är ett provvärde, inte en leveransadress.
+Testläget använder en fast ögonblicksbild per körning för färskhet.
+Det kan köras utan internet, konto eller nyckel. Använd inte
+beloppen för ett köp. Ingenting skrivs till butik eller Google Sheets.
+Listor och kassor ligger i en separat temporär mapp under körningen
+och rensas när programmet avslutas normalt.
+
+MANUELL PROVKÖRNING
+Dubbelklicka Mata-In-Testkassor.cmd om du vill testa själva inmatningen.
+Välj 1 för bemannat PostNord-ombud. Ange 12345, 2 olika artiklar,
+DEMO-A17 / Provmarke / 2 och DEMO-B42 / Provmarke / 3. Prova gärna att
+lämna det andra antalet tomt först. Appen ska fråga samma fält igen.
+Välj 2 för att mata in en provkassa. Använd observationstiden som
+visas i terminalen (UTC), 12345, antal 2 och 3 och sedan ja på de två
+kontrollfrågorna. Testkassornas belopp anges i denna ordning:
+
+Butik 1: Mekanika (fiktiv). Varor 190, frakt 50, avgifter 0, totalt 240.
+Butik 2: Oljemagasinet (fiktiv). Varor 175, frakt 65, avgifter 10, totalt 250.
+
+Svara ja på sista frågan inom detta prov; det betyder här att du
+hämtade testbeloppen från facit ovan, inte från en riktig butik.
+Prova gärna fel antal 9, fel postnummer 54321 eller tom frakt före
+de giltiga kassorna. Det felaktiga underlaget ska inte sparas.
+Ange ingen personlig information. Välj 3 för att visa jämförelsen.
+Sökning i verkliga butiker är avstängd i detta paket.
+Auto-läget kontrollerar att sparad testdata går att återöppna
+utan ändring under samma körning. Det manuella provet sparar inte
+en inköpslista mellan startarna.
+
+FELSÖKNING OCH ÅTERKOPPLING
+Om startfilen säger att Python saknas: installera Python 3.10 eller
+senare i Python 3-serien från https://www.python.org/downloads/windows/.
+Bocka i "Add python.exe to PATH" om alternativet visas. Stäng och öppna
+terminalen igen och kör startfilen på nytt. Inget installeras av paketet.
+Om cmd-fönstret stängs direkt: kör startfilen från PowerShell.
+Kör Starta-Alfatest.cmd --verify för att kontrollera facit utan webbläsare.
+Om Windows blockerar startfilen: ändra inte skyddsinställningar.
+Kör från PowerShell i den uppackade mappen:
+  cd SmartPriceAI
+  python -B -m alfaprov --verify
+(Byt python mot py -3 om du har Python Launcher.)
+Linux/macOS: cd SmartPriceAI och kör python3 -B -m alfaprov.
+
+Rapportera test 1–5, förväntat/faktiskt resultat samt operativsystem
+och Python-version. Bifoga aldrig persondata eller API-nycklar.

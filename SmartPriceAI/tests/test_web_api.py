@@ -23,6 +23,37 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(request(method="POST")[0],"405 Method Not Allowed")
         self.assertEqual(request(path="/missing")[0],"404 Not Found")
 
+    def test_incomplete_delivery_rows_do_not_hide_complete_offers(self):
+        full = dict(product_id="DEMO-15", verified=True, identity_match={"matched": True},
+                    currency="SEK", stock="in_stock", quantity=2, postcode="12345",
+                    delivery_method="ombud", total="240")
+        good = [full, dict(full, total="250")]
+
+        def totals(rows, query="q=demo-15"):
+            app = create_app(lambda: rows)
+            response = b"".join(app(
+                {"PATH_INFO": "/api/offers", "REQUEST_METHOD": "GET", "QUERY_STRING": query},
+                lambda status, _headers: self.assertEqual(status, "200 OK"),
+            ))
+            return [row["total"] for row in json.loads(response)["offers"]]
+
+        for field in ("quantity", "postcode", "delivery_method"):
+            with self.subTest(field=field):
+                partial = dict(full, total="100")
+                partial.pop(field)
+                self.assertEqual(totals([partial, *good]), ["240", "250"])
+                self.assertEqual(totals([partial]), [])
+
+        other_scope = dict(full, postcode="54321", total="100")
+        self.assertEqual(totals([*good, other_scope]), [])
+        self.assertEqual(totals([*good, other_scope],
+                               "q=demo-15&quantity=2&postcode=12345&delivery_method=ombud"),
+                         ["240", "250"])
+        legacy = {key: value for key, value in full.items()
+                  if key not in ("quantity", "postcode", "delivery_method")}
+        self.assertEqual(totals([legacy]), ["240"])
+        self.assertEqual(totals([legacy, *good]), [])
+
     def test_reviewed_evidence_labels_are_scoped_and_do_not_affect_ranking(self):
         path = Path(__file__).resolve().parents[1] / "examples/s80-postnord-kassaprov-2026-12-14.json"
         data = json.loads(path.read_text(encoding="utf-8"))

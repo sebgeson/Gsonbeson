@@ -242,3 +242,28 @@ Utan inköpslista kan vyn startas med `Visa-Offertprov.cmd` i Windows eller
 `python -B -m examples.open_private_alpha --offertprov`. Lägg till
 `--no-browser` för testkörning utan att starta en webbläsare. Rapporten
 ändrar inte listan, kontaktar ingen butik och påverkar inte rankningen.
+
+
+#### Rätta en ny inköpslista vid inmatning
+
+Om ett fält inte godkänns kan du fylla i det igen direkt. Tidigare rader
+behålls medan du skriver. Avbryter du innan listan är klar sparas ingen
+ofullständig lista.
+
+I offerternas webbvy visas giltiga priser även om någon rad saknar
+leveransuppgifter. Rader med olika kompletta leveransvillkor rankas
+fortfarande inte ihop.
+
+### Bygg den fiktiva Windows-alfan
+
+Från `SmartPriceAI` kör du `python -B scripts/build_windows_alpha.py
+--out package --revision <full Git-commit>`. Använd ett rent källträd
+för den revisionen. ZIP-filen och SHA-256 anges av byggkommandot.
+Kör sedan `python -B scripts/test_windows_alpha_package.py
+package/SmartPrice-Alfatest-<sha7>.zip --revision <full Git-commit>`.
+
+GitHub Actions bygger arkivet två gånger och provar de uppackade
+Windows-startfilerna på Python 3.10. Ingen historisk kassafångst, nyckel
+eller inköpslista ingår, och jobbet kontaktar inga butiker. ZIP:en
+publiceras inte automatiskt. Vid leverans måste dess SHA-256 matcha
+`WINDOWS_ZIP_VERIFIED_SHA256` från det godkända jobbet.

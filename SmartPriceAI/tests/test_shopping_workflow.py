@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -73,6 +74,45 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(len(list(self.session.path.glob("*.json"))), 2)
         with self.assertRaises(FileExistsError):
             self.session.start(self.basket)
+
+    def test_invalid_list_fields_can_be_retried_without_retyping_rows(self):
+        values = ("9", "1", "12", "123 45", "0", "2",
+                  "?", "DEMO-A17", "", "Provmarke", "0", "2",
+                  "demo-a17", "DEMO-B42", "Provmarke", "", "3", "0")
+        completed = subprocess.run(
+            [sys.executable, "-B", "-m", "examples.shopping_workflow",
+             str(self.session.path), "--no-browser"],
+            input="\n".join(values) + "\n", encoding="utf-8", capture_output=True,
+            env={**os.environ, "PYTHONUTF8": "1"}, timeout=10,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        for text in ("Välj 1 eller 2.", "fem siffror", "mellan 1 och 50 artiklar",
+                     "Ogiltigt artikelnummer.", "Ogiltigt märke.", "Dubblerat artikelnummer.",
+                     "Ogiltigt fysiskt antal."):
+            self.assertIn(text, completed.stdout)
+        self.assertEqual(completed.stdout.count("Exakt artikelnummer 1:"), 2)
+        self.assertEqual(completed.stdout.count("Exakt artikelnummer 2:"), 2)
+        self.assertEqual(self.session.read(), {
+            "postcode": "12345",
+            "items": {"demo-a17": {"brand": "Provmarke", "quantity": 2},
+                      "demo-b42": {"brand": "Provmarke", "quantity": 3}},
+        })
+
+    def test_cancel_during_a_retry_does_not_save_a_partial_list(self):
+        answers = iter(("1", "12345", "2", "DEMO-A17", "Provmarke", "2",
+                        "DEMO-B42", "Provmarke", ""))
+        output = []
+
+        def ask(_):
+            try:
+                return next(answers)
+            except StopIteration:
+                raise EOFError from None
+
+        with self.assertRaises(EOFError):
+            run(self.session, ask, output.append)
+        self.assertIn("Ogiltigt fysiskt antal.", output)
+        self.assertFalse(self.session.basket_path.exists())
 
     def test_newest_saved_checkout_ranks_and_an_invalid_other_shop_is_isolated(self):
         self.session.start(self.basket)

@@ -115,10 +115,13 @@ def _serve(session, no_browser):
 
 def run(session, ask=input, say=print, *, serve=_serve, no_browser=False, get_search=search_client):
     if not session.basket_path.exists():
-        mode = ask("Leverans: 1) Bemannat PostNord-ombud  2) PostNord hemleverans: ").strip()
-        if mode not in ("1", "2"):
-            raise ValueError("Välj 1 eller 2.")
-        session.start(collect_basket(ask, delivery=DELIVERY_FLAGS["home" if mode == "2" else "pickup"]))
+        while True:
+            mode = ask("Leverans: 1) Bemannat PostNord-ombud  2) PostNord hemleverans: ").strip()
+            if mode in ("1", "2"):
+                break
+            say("Välj 1 eller 2.")
+        delivery = DELIVERY_FLAGS["home" if mode == "2" else "pickup"]
+        session.start(collect_basket(ask, delivery=delivery, say=say))
         say("Inköpslista sparad. Ingen butik kontaktades.")
     while True:
         basket = session.read()

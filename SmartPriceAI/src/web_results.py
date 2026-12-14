@@ -29,11 +29,11 @@ def results(offers, *, currency, query="", scope=None):
         offer_scope = _scope(offer)
         if scope is not None and offer_scope != scope:
             continue
-        scopes_by_product[product].add(offer_scope)
         # Legacy, entirely unscoped datasets remain supported. An incomplete
         # scoped row is never eligible for a delivered-price comparison.
         if any(offer_scope) and not all(offer_scope):
             continue
+        scopes_by_product[product].add(offer_scope)
         rows.append((total, product, dict(offer)))
     return [
         row for _, product, row in sorted(rows, key=lambda pair: pair[0])
