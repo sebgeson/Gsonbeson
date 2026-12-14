@@ -49,3 +49,5 @@ jobs:
           $zip = (Get-ChildItem -LiteralPath package -Filter '*.zip').FullName
           python -B scripts/test_windows_alpha_package.py $zip --revision $revision --require-windows
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# No release or artifact upload: match the delivered ZIP to the verified digest in the log.
