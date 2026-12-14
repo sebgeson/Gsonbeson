@@ -5,6 +5,8 @@ from urllib.parse import urlsplit
 
 from src.offer_extraction import amount
 
+CHECKOUT_MAX_AGE = timedelta(hours=24)
+
 _EVIDENCE_ORIGINS = {
     "isolated Edge checkout reading": "browser_checkout",
     "browser checkout reading": "browser_checkout",
@@ -44,7 +46,7 @@ def _order_minimum_status(row, order_quantity):
     return None
 
 
-def report(case, observations, *, now=None, max_age=timedelta(hours=24)):
+def report(case, observations, *, now=None, max_age=CHECKOUT_MAX_AGE):
     """Single basket scope. Never select a winner from fewer than two merchants."""
     now = datetime.now(timezone.utc) if now is None else now
     if now.tzinfo is None or now.utcoffset() is None or max_age <= timedelta(0):
@@ -59,6 +61,7 @@ def report(case, observations, *, now=None, max_age=timedelta(hours=24)):
     current = {}
     rejected_hosts = set()
     outcomes = []
+    expiries = []
     for row in observations:
         source = row.get("source_url")
         reason = None
@@ -112,6 +115,7 @@ def report(case, observations, *, now=None, max_age=timedelta(hours=24)):
         if reason is not None:
             outcomes.append({"merchant": host if host in approved else None, "status": reason})
             continue
+        expiries.append(observed + max_age)
         if host in current:
             rejected_hosts.add(host)
         current[host] = dict(scope, merchant=host, source_url=source,
@@ -134,4 +138,5 @@ def report(case, observations, *, now=None, max_age=timedelta(hours=24)):
     else:
         status, winner = "compared", rows[0]
     return {"case": scope, "status": status, "winner": winner, "offers": rows,
-            "outcomes": outcomes, "duplicate_merchants": sorted(rejected_hosts)}
+            "outcomes": outcomes, "duplicate_merchants": sorted(rejected_hosts),
+            "next_recheck_at": min(expiries).isoformat() if expiries else None}

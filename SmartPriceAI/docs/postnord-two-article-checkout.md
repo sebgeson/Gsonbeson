@@ -70,3 +70,52 @@ varor, frakt och avgifter för varje komplett alternativ och visar bara
 en besparing när det finns en jämförbar komplett separatplan. Äldre priser
 rangordnas inte. **Läs om underlaget** läser de valda lokala filerna, inte
 butikernas webbplatser. Befintligt läge för en enskild artikel är oförändrat.
+
+## Färskhet i en redan öppen inköpslista
+
+Listvyn räknar om det sparade underlaget när nästa granskade kassa löper
+ut och när man återvänder till fliken. En utgången vinnare tas bort innan
+det nya svaret renderas. Ett långsamt svar visas inte om dess egen
+omprövningstid redan passerat. Ingen hämtning från butiker sker i vyn,
+och en ny tid på en gammal inspelning får inte behandlas som en ny kassa.
+Gränsen på 24 timmar är SmartPrices granskningsregel, inte en garanti
+om att butiken håller sitt pris i 24 timmar.
+
+## Gate för obemannad hämtning
+
+- Verifiera med faktiskt ny, isolerad profil. En ny flik, ett nytt fönster
+  eller en tömd varukorg är inte bevis för ny profil. Starta från noll i
+  båda butikernas korgar och bekräfta det synligt före testet.
+- Kör från publika produktsidor till visat checkoutbelopp med samma
+  fyra fysiska lampor, postnummer och leveransklass. Körningen får
+  inte använda någon annans korg, inloggning, persondata eller order.
+- Spara faktiskt observerade rader, valuta, frakt och total med den
+  verkliga observationstiden. Ingen gissning vid CAPTCHA, spärr,
+  saknat ombudspris eller oklart belopp. Logga i stället att körningen inte
+  gav verifierat resultat. Varken följda redirects eller tom korg ensamt
+  visar vad som hände under hela körningen.
+- Prova både omkörning från en till ny profil och ett kontrollerat
+  avbrott där en butik saknar underlag. Rapportera separat vilken del som
+  är dokumenterad offline, vilken som provats i styrd webbläsare och
+  vilken som faktiskt gick obemannat. Importen får inte godkännas enbart
+  på att råfilen gick att läsa. Produktionssynk och schemaläggning ingår
+  inte i detta prov.
+
+### Prova avbruten butikskörning utan att besöka butiken
+
+En kopia av den sparade tvåbutiksfilen kan innehålla en känd kassarad
+och en avgränsad felmarkör, till exempel
+`{"url":"https://www.oljemagasinet.se/kassa","failure":"shipping_unconfirmed"}`.
+Att lämna bort en butik helt ger i stället `capture_missing`.
+Godkända felmarkörer är `checkout_unavailable`, `shipping_unconfirmed`
+och `capture_timeout`. Inga fria felmeddelanden eller sessionslänkar
+accepteras. Felmarkörer är rapporterat underlag, inte bevis för vad
+som hände i butiken.
+
+Kör från projektets SmartPriceAI-mapp med
+`python -m examples.import_postnord_two_cart_capture KOPIA.json examples/s80-postnord-kassaprov-2026-12-14.json examples/s80-postnord-r5w-2026-12-14.json --allow-partial --reviewed`.
+Kommandot exit 2 när inte båda samfraktskassorna kvalificerar, även om
+en återstående kassa och separata köp kan jämföras. Utan
+`--allow-partial` avvisas en ofullständig råfil. Utan `--reviewed`
+ges ingen rankning. Den lokala inköpslistan visar butik för butik
+vad som gick att granska och flaggar ofullständig täckning.

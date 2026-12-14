@@ -60,17 +60,34 @@ def _oljemagasinet_basket(lines):
     return items, None
 
 
-def read_carts(raw):
-    if not isinstance(raw, list) or len(raw) != 2:
-        raise ValueError("Expected exactly two captured checkout summaries")
-    variants = {_MEKANIKA: _mekanika_basket, _OLJEMAGASINET: _oljemagasinet_basket}
-    carts = {}
+_VARIANTS = {
+    _MEKANIKA: ("mekanika.se", _mekanika_basket),
+    _OLJEMAGASINET: ("oljemagasinet.se", _oljemagasinet_basket),
+}
+_FAILURES = frozenset({"checkout_unavailable", "shipping_unconfirmed", "capture_timeout"})
+
+
+def read_capture(raw, *, allow_partial=False):
+    """Read only fixed checkout evidence or a bounded, typed failure marker."""
+    if not isinstance(raw, list) or not (0 if allow_partial else 2) <= len(raw) <= 2:
+        raise ValueError("Expected two captured checkout summaries")
+    carts, failures, seen = [], {}, set()
     for entry in raw:
-        if not isinstance(entry, dict) or set(entry) != _FIELDS:
+        if not isinstance(entry, dict):
             raise ValueError("Unexpected capture fields")
-        site = entry["url"]
-        if not isinstance(site, str) or site not in variants or site in carts:
+        site = entry.get("url")
+        if not isinstance(site, str) or site not in _VARIANTS or site in seen:
             raise ValueError("Unexpected or duplicate checkout source")
+        seen.add(site)
+        merchant, parse_lines = _VARIANTS[site]
+        if allow_partial and set(entry) == {"url", "failure"}:
+            reason = entry["failure"]
+            if not isinstance(reason, str) or reason not in _FAILURES:
+                raise ValueError("Unknown capture failure marker")
+            failures[merchant] = reason
+            continue
+        if set(entry) != _FIELDS:
+            raise ValueError("Unexpected capture fields")
         if not isinstance(entry["postcode"], str) or entry["postcode"].replace(" ", "") != "45530":
             raise ValueError("Unexpected checkout postcode")
         if entry["delivery"] != "PostNord Service Point":
@@ -80,21 +97,40 @@ def read_carts(raw):
         lines = entry["lines"]
         if not isinstance(lines, list) or any(not isinstance(s, str) or len(s) > 400 for s in lines):
             raise ValueError("Invalid visible checkout rows")
-        items, goods_from_lines = variants[site](lines)
+        items, goods_from_lines = parse_lines(lines)
         if items != _EXPECTED:
             raise ValueError("The physical cart quantities differ from the benchmark")
         goods, shipping, total = map(_sek, (entry["goods"], entry["shipping"], entry["total"]))
         if goods_from_lines is not None and goods_from_lines != goods:
             raise ValueError("Mekanikas varurader stämmer inte med varusumman")
-        # No separately identified extras: only accept an exact goods + shipping reconciliation.
         if goods + shipping != total:
             raise ValueError("The capture contains an unclassified charge")
-        carts[site] = ReviewedCart(
+        carts.append(ReviewedCart(
             site, entry["observed"], "45530", "PostNord bemannat ombud", "SEK",
             ",".join(f"{sku}={qty}" for sku, qty in sorted(items.items())),
             format(goods, ".2f"), format(shipping, ".2f"), "0.00", format(total, ".2f"),
-        )
-    return list(carts.values())
+        ))
+    for site, (merchant, _) in _VARIANTS.items():
+        if site not in seen:
+            failures[merchant] = "capture_missing"
+    return carts, failures
+
+
+def read_carts(raw):
+    return read_capture(raw)[0]
+
+
+def capture_report(options, failures):
+    """Describe replay coverage, not whether a real run was unattended."""
+    accepted = {o["merchant"] for o in options["options"] if o["kind"] == "combined_cart"}
+    rejected = {o["merchant"]: o["reason"] for o in options["excluded_combined_carts"]}
+    merchants = [
+        {"merchant": merchant, "status": "verified" if merchant in accepted
+         else failures.get(merchant, rejected.get(merchant, "unverified"))}
+        for merchant, _ in _VARIANTS.values()
+    ]
+    return {"source": "saved_capture", "complete": len(accepted) == len(_VARIANTS),
+            "merchants": merchants}
 
 
 def main(argv=None):
@@ -102,19 +138,26 @@ def main(argv=None):
     parser.add_argument("capture", type=Path)
     parser.add_argument("evidence", nargs=2, type=Path, help="the two existing per-article evidence files")
     parser.add_argument("--reviewed", action="store_true", help="rank after reviewing the visible checkout evidence")
+    parser.add_argument("--allow-partial", action="store_true",
+                        help="include known partial evidence, but exit 2 unless both combined carts qualify")
     args = parser.parse_args(argv)
     try:
         paths = (args.capture, *args.evidence)
         if not all(p.is_file() and p.stat().st_size <= 1_048_576 for p in paths):
             raise ValueError("Expected regular evidence files under 1 MiB")
-        carts = read_carts(json.loads(args.capture.read_text(encoding="utf-8")))
+        carts, failures = read_capture(json.loads(args.capture.read_text(encoding="utf-8")),
+                                       allow_partial=args.allow_partial)
         if not args.reviewed:
             result = {"status": "needs_review", "carts": [asdict(cart) for cart in carts]}
+            if args.allow_partial:
+                result["capture_failures"] = failures
         else:
             documents = [json.loads(p.read_text(encoding="utf-8")) for p in args.evidence]
             result = compare_checkout_options(documents, carts)
+            result["capture_coverage"] = capture_report(result, failures)
         print(json.dumps(result, ensure_ascii=False))
-        return 2 if result["status"] in ("needs_review", "incomplete") else 0
+        incomplete = result.get("capture_coverage", {}).get("complete") is False
+        return 2 if incomplete or result["status"] in ("needs_review", "incomplete") else 0
     except (OSError, KeyError, TypeError, ValueError, ArithmeticError) as exc:
         parser.exit(1, f"Could not validate checkout capture: {type(exc).__name__}\n")
 

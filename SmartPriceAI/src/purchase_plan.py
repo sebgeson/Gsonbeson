@@ -33,6 +33,7 @@ def plan_checkout_list(evidence_documents, *, now=None):
     article_ids = set()
     rows = []
     missing = []
+    expiries = []
     totals = [Decimal(0), Decimal(0), Decimal(0), Decimal(0)]
     for document in evidence_documents:
         if not isinstance(document, dict) or not isinstance(document.get("case"), dict):
@@ -55,6 +56,8 @@ def plan_checkout_list(evidence_documents, *, now=None):
         if key in article_ids:
             raise ValueError("Duplicate article; use one checkout file per requested article")
         article_ids.add(key)
+        if checkout["next_recheck_at"]:
+            expiries.append(datetime.fromisoformat(checkout["next_recheck_at"]))
         eligible = checkout["offers"]
         for offer in eligible:
             _values(offer)
@@ -89,4 +92,5 @@ def plan_checkout_list(evidence_documents, *, now=None):
         "verified_subtotal": subtotal,
         "missing_articles": missing,
         "items": rows,
+        "next_recheck_at": min(expiries).isoformat() if expiries else None,
     }

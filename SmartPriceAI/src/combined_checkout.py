@@ -5,6 +5,7 @@ from decimal import Decimal
 import re
 from urllib.parse import urlsplit
 
+from src.checkout_validation import CHECKOUT_MAX_AGE
 from src.purchase_plan import plan_checkout_list
 
 
@@ -74,6 +75,9 @@ def compare_checkout_options(evidence_documents, reviewed_carts, *, now=None):
     allowed = set.intersection(*(set(d["case"]["approved_hosts"]) for d in evidence_documents))
     accepted = []
     rejected = []
+    expiries = []
+    if separate["next_recheck_at"]:
+        expiries.append(_timestamp(separate["next_recheck_at"]))
     for quote in reviewed_carts:
         if not isinstance(quote, ReviewedCart):
             raise ValueError("invalid reviewed cart")
@@ -101,7 +105,7 @@ def compare_checkout_options(evidence_documents, reviewed_carts, *, now=None):
         except (TypeError, ValueError):
             reject("timestamp_unconfirmed")
             continue
-        if not timedelta(0) <= checked_at - observed <= timedelta(hours=24):
+        if not timedelta(0) <= checked_at - observed <= CHECKOUT_MAX_AGE:
             reject("stale_or_future")
             continue
         try:
@@ -112,6 +116,7 @@ def compare_checkout_options(evidence_documents, reviewed_carts, *, now=None):
         if goods + freight + fees != total:
             reject("subtotal_does_not_match_checkout")
             continue
+        expiries.append(observed + CHECKOUT_MAX_AGE)
         accepted.append({"kind": "combined_cart", "merchant": merchant, "source_url": quote.source_url,
                          "observed": observed.isoformat(), "goods": format(goods, ".2f"),
                          "shipping": format(freight, ".2f"), "fees": format(fees, ".2f"),
@@ -142,4 +147,6 @@ def compare_checkout_options(evidence_documents, reviewed_carts, *, now=None):
     return {"status": status, "currency": separate["currency"], "postcode": separate["postcode"],
             "delivery_method": separate["delivery_method"], "separate_orders": separate,
             "options": options, "best_options": best, "saving_vs_separate_orders": saving,
-            "gap_to_next_option": gap, "excluded_combined_carts": rejected}
+            "gap_to_next_option": gap, "excluded_combined_carts": rejected,
+            "checked_at": checked_at.astimezone(timezone.utc).isoformat(),
+            "next_recheck_at": min(expiries).isoformat() if expiries else None}

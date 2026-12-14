@@ -1,8 +1,10 @@
 """Local read-only view over reviewed shopping-list and cart evidence."""
+from datetime import datetime
+from math import ceil
 from pathlib import Path
 import json
 
-from examples.import_postnord_two_cart_capture import read_carts
+from examples.import_postnord_two_cart_capture import capture_report, read_capture
 from src.combined_checkout import compare_checkout_options
 
 HTML = """<!doctype html>
@@ -31,19 +33,22 @@ li{margin-block:.35rem}
 <p class="muted">Granskade kassapriser. Vyn hämtar inte nya priser och lägger inga beställningar.</p></header>
 <main>
 <section class="summary" aria-label="Sammanfattning"><h2 id="status" role="status">Läser kassaunderlagen…</h2>
-<p id="scope" class="muted"></p><p id="saving" hidden></p>
+<p id="scope" class="muted"></p><p id="freshness" class="muted" hidden></p><p id="saving" hidden></p>
 <button id="reload" type="button">Läs om underlaget</button></section>
 <section id="alternatives" hidden><h2>Kompletta alternativ</h2><div class="options" id="cards"></div></section>
 <section id="list" hidden><h2>Artiklar i jämförelsen</h2><ul id="items"></ul><p id="missing" hidden></p></section>
-<p id="rejected" class="muted" hidden></p>
+<section id="rejected" hidden><h2>Underlag för samfrakt</h2>
+<p id="coverage" class="muted"></p><ul id="stores"></ul></section>
 </main>
 <script>
 const status=document.querySelector('#status'), scope=document.querySelector('#scope');
+const freshness=document.querySelector('#freshness');
 const saving=document.querySelector('#saving'), cards=document.querySelector('#cards');
 const items=document.querySelector('#items'), missing=document.querySelector('#missing');
 const alternatives=document.querySelector('#alternatives'), list=document.querySelector('#list');
 const rejected=document.querySelector('#rejected'), reload=document.querySelector('#reload');
-let loading=false;
+const coverage=document.querySelector('#coverage'), stores=document.querySelector('#stores');
+let loading=false, freshnessTimer=null;
 function node(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
 function money(n,currency){return new Intl.NumberFormat('sv-SE',{
   style:'currency',currency,minimumFractionDigits:0,maximumFractionDigits:2
@@ -58,6 +63,13 @@ function display(data){
   }[data.status];
   status.textContent=title+(data.best_options.length?' · '+toMoney(data.best_options[0].total):'');
   scope.textContent=data.postcode+' · '+data.delivery_method+' · '+c;
+  const old=data.excluded_combined_carts.some(o=>o.reason==='stale_or_future')||
+    data.separate_orders.items.some(r=>r.outcomes?.some(o=>o.status==='stale_or_future'));
+  freshness.hidden=!data.next_recheck_at&&!old;
+  freshness.textContent=data.next_recheck_at?
+    'Underlaget kontrolleras igen när nästa observation löper ut: '+
+      new Date(data.next_recheck_at).toLocaleString('sv-SE')+'.':
+    old?'Inga aktuella kassapriser kvar. Läs in nya granskade kassaunderlag.':'';
   saving.hidden=data.saving_vs_separate_orders==null;
   if(!saving.hidden)saving.textContent=toMoney(data.saving_vs_separate_orders)+' lägre än de granskade separata beställningarna.';
   for(const o of data.options){
@@ -86,28 +98,51 @@ function display(data){
     missing.textContent='Separatpris saknas för '+data.separate_orders.missing_articles.join(', ')+'.'+
       (subtotal?' Känd delsumma för övriga artiklar: '+toMoney(subtotal.total)+'.':'');
   }
-  rejected.hidden=data.excluded_combined_carts.length===0;
+  const report=data.capture_coverage;
+  rejected.hidden=!report;
   if(!rejected.hidden){
-    const outdated=data.excluded_combined_carts.filter(o=>o.reason==='stale_or_future').length;
-    rejected.textContent=data.excluded_combined_carts.length+' gemensamma kassor uteslöts.'+
-      (outdated?' '+outdated+' saknade en aktuell observation.':'');
+    coverage.textContent=report.complete?'Båda testbutikernas sparade samfraktspriser gick att granska.':
+      'Ofullständig jämförelse. Alternativen ovan gäller bara de priser som gick att granska.';
+    const labels={
+      verified:'verifierad samfrakt', stale_or_future:'ingen aktuell observation',
+      capture_missing:'sparad kassa saknas', checkout_unavailable:'kassan gick inte att läsa',
+      shipping_unconfirmed:'frakten kunde inte verifieras', capture_timeout:'avläsningen tog för lång tid',
+      delivery_scope_mismatch:'annat postnummer eller fraktsätt', basket_mismatch:'annan varukorg',
+      timestamp_unconfirmed:'observationstid saknas'
+    };
+    for(const entry of report.merchants)
+      stores.append(node('li',entry.merchant+' · '+(labels[entry.status]||'samfrakt inte verifierad')));
   }
 }
 async function load(){
   if(loading)return;
   loading=true;
+  clearTimeout(freshnessTimer);
+  const started=performance.now(), wallStarted=Date.now();
   reload.disabled=true;
   status.textContent='Läser kassaunderlagen…';scope.textContent='';
-  saving.hidden=alternatives.hidden=list.hidden=rejected.hidden=true;
-  cards.replaceChildren();items.replaceChildren();
+  saving.hidden=alternatives.hidden=list.hidden=rejected.hidden=freshness.hidden=true;
+  cards.replaceChildren();items.replaceChildren();stores.replaceChildren();
   try{
     const response=await fetch('/api/purchase-plan',{cache:'no-store'});
     if(!response.ok)throw Error();
-    display(await response.json());
+    const data=await response.json();
+    if(data.next_recheck_at){
+      if(!Number.isFinite(data.recheck_after_ms)||data.recheck_after_ms<0)throw Error();
+      const elapsed=Math.max(performance.now()-started,Date.now()-wallStarted,0);
+      const remaining=data.recheck_after_ms-elapsed;
+      freshnessTimer=setTimeout(load,Math.max(50,remaining));
+      // Do not paint a winner if its checked snapshot expired in transit.
+      if(remaining<=0)return;
+    }
+    display(data);
   }catch{status.textContent='Kunde inte läsa kassaunderlaget. Kontrollera filerna och läs om.';}
   finally{loading=false;reload.disabled=false;}
 }
-reload.addEventListener('click',load);load();
+reload.addEventListener('click',load);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+window.addEventListener('pageshow',event=>{if(event.persisted)load()});
+load();
 </script></body></html>"""
 
 
@@ -136,9 +171,20 @@ def application(evidence, *, reviewed_capture=None, clock=None):
             status, body = "400 Bad Request", {"error": "query_not_supported"}
         elif path == "/api/purchase-plan":
             try:
-                carts = [] if reviewed_capture is None else read_carts(_load_json(reviewed_capture))
+                carts, failures = ([], {}) if reviewed_capture is None else read_capture(
+                    _load_json(reviewed_capture), allow_partial=True)
                 now = None if clock is None else clock()
                 body = compare_checkout_options([_load_json(p) for p in paths], carts, now=now)
+                if reviewed_capture is not None:
+                    body["capture_coverage"] = capture_report(body, failures)
+                deadline = body["next_recheck_at"]
+                # Existing freshness rule includes the exact 24-hour boundary.
+                # Round down for the browser so it never paints an already expired response.
+                if deadline is None:
+                    body["recheck_after_ms"] = None
+                else:
+                    distance = datetime.fromisoformat(deadline) - datetime.fromisoformat(body["checked_at"])
+                    body["recheck_after_ms"] = max(0, ceil(distance.total_seconds() * 1000) - 1)
                 status = "200 OK"
             except (OSError, KeyError, TypeError, ValueError, ArithmeticError):
                 status, body = "422 Unprocessable Entity", {"error": "invalid_checkout_evidence"}
