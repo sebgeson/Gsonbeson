@@ -21,6 +21,7 @@ class ReviewedCart:
     shipping: str
     fees: str
     total: str
+    evidence_origin: str | None = None
 
 
 def _merchant(source):
@@ -121,6 +122,8 @@ def compare_checkout_options(evidence_documents, reviewed_carts, *, now=None):
                          "observed": observed.isoformat(), "goods": format(goods, ".2f"),
                          "shipping": format(freight, ".2f"), "fees": format(fees, ".2f"),
                          "total": format(total, ".2f")})
+        if quote.evidence_origin in ("manual_checkout_review", "reviewed_browser_capture"):
+            accepted[-1]["evidence_origin"] = quote.evidence_origin
     counts = {}
     for option in accepted:
         seller = option["merchant"]

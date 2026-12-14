@@ -17,17 +17,23 @@ def main():
     modes.add_argument("--checkout-evidence", type=Path)
     modes.add_argument("--purchase-list", nargs="+", type=Path,
                        help="open a read-only list of separate-order evidence files")
+    modes.add_argument("--basket", type=Path, help="open a custom local basket")
     parser.add_argument("--reviewed-capture", type=Path,
                         help="include the explicitly reviewed two-cart PostNord capture in the purchase list")
+    parser.add_argument("--manual-capture", type=Path, action="append", default=[],
+                        help="include one locally and manually reviewed checkout file per merchant")
     args = parser.parse_args()
     if args.reviewed_capture and not args.purchase_list:
         parser.error("--reviewed-capture requires --purchase-list")
+    if args.manual_capture and (not (args.purchase_list or args.basket) or len(args.manual_capture) > 2):
+        parser.error("--manual-capture requires --purchase-list or --basket and accepts up to two files")
     snapshot = Path(__file__).with_name("s80_alpha_lamps_2026-12-13.json")
-    if args.purchase_list:
+    if args.purchase_list or args.basket:
         from examples.purchase_list_view import application as list_application
-        if len(args.purchase_list) > 50:
+        if args.purchase_list and len(args.purchase_list) > 50:
             parser.error("--purchase-list accepts at most 50 evidence files")
-        app = list_application(args.purchase_list, reviewed_capture=args.reviewed_capture)
+        app = list_application(args.purchase_list or [], reviewed_capture=args.reviewed_capture,
+                               manual_captures=args.manual_capture, basket_file=args.basket)
         path = "/"
     else:
         app = application(snapshot, checkout_evidence=args.checkout_evidence)

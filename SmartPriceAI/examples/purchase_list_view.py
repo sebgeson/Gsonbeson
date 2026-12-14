@@ -3,7 +3,10 @@ from datetime import datetime
 from math import ceil
 from pathlib import Path
 import json
+from urllib.parse import urlsplit
 
+from examples.guided_checkout_review import read_manual
+from examples.manual_basket import basket_cases, normalize_basket, search_links, shops_for
 from examples.import_postnord_two_cart_capture import capture_report, read_capture
 from src.combined_checkout import compare_checkout_options
 
@@ -26,6 +29,7 @@ article.best{border-color:#a1e4c2}
 button{color:#eff6ff;background:#263a54;border:1px solid #8da7c7;border-radius:.5rem;padding:.65rem .9rem;font:inherit}
 button:focus-visible{outline:2px solid #a1e4c2;outline-offset:3px}
 li{margin-block:.35rem}
+a{color:#abd2ff;overflow-wrap:anywhere}
 [hidden]{display:none}
 </style>
 <body>
@@ -37,6 +41,11 @@ li{margin-block:.35rem}
 <button id="reload" type="button">Läs om underlaget</button></section>
 <section id="alternatives" hidden><h2>Kompletta alternativ</h2><div class="options" id="cards"></div></section>
 <section id="list" hidden><h2>Artiklar i jämförelsen</h2><ul id="items"></ul><p id="missing" hidden></p></section>
+<section id="catalog" hidden><h2>Katalogträffar</h2>
+<p class="muted" id="catalog-state"></p><ul id="catalog-rows"></ul></section>
+<details id="search" hidden><summary>Söklänkar för artiklarna</summary>
+<p class="muted">Länkarna öppnar en extern sökning på märke och artikelnummer. De är inte verifierade priser.</p>
+<ul id="search-links"></ul></details>
 <section id="rejected" hidden><h2>Underlag för samfrakt</h2>
 <p id="coverage" class="muted"></p><ul id="stores"></ul></section>
 </main>
@@ -48,6 +57,9 @@ const items=document.querySelector('#items'), missing=document.querySelector('#m
 const alternatives=document.querySelector('#alternatives'), list=document.querySelector('#list');
 const rejected=document.querySelector('#rejected'), reload=document.querySelector('#reload');
 const coverage=document.querySelector('#coverage'), stores=document.querySelector('#stores');
+const search=document.querySelector('#search'), links=document.querySelector('#search-links');
+const catalog=document.querySelector('#catalog'), catalogState=document.querySelector('#catalog-state');
+const catalogRows=document.querySelector('#catalog-rows');
 let loading=false, freshnessTimer=null;
 function node(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
 function money(n,currency){return new Intl.NumberFormat('sv-SE',{
@@ -81,31 +93,87 @@ function display(data){
     const total=node('p',toMoney(o.total));total.className='amount';card.append(total);
     card.append(node('p','Varor: '+toMoney(o.goods)+' · Frakt: '+toMoney(o.shipping)+' · Avgifter: '+toMoney(o.fees)));
     if(best)card.append(node('p',data.status==='only_complete_option'?'Enda kompletta alternativet':'Lägsta granskade totalpris'));
+    if(o.evidence_origin==='manual_checkout_review')card.append(node('p','Manuellt granskat kassaunderlag'));
+    if(o.evidence_origin==='reviewed_browser_capture')card.append(node('p','Sparad och granskad webbläsarkassa'));
     if(o.observed)card.append(node('p','Observerat: '+new Date(o.observed).toLocaleString('sv-SE')));
     cards.append(card);
   }
   alternatives.hidden=data.options.length===0;
+  const manualBasket=data.comparison_mode==='custom_manual_basket';
   for(const row of data.separate_orders.items){
     const seen=row.verified_merchants;
-    items.append(node('li',row.brand+' '+row.product_id+' × '+row.quantity+' · '+
+    const label=row.brand+' '+row.product_id+' × '+row.quantity;
+    items.append(node('li',manualBasket?label:label+' · '+
       (seen===1?'1 granskad butikskassa för separatköp':
        seen?seen+' granskade butikskassor för separatköp':'aktuellt separatpris saknas')));
   }
   list.hidden=false;
-  missing.hidden=data.separate_orders.missing_articles.length===0;
-  if(!missing.hidden){
+  missing.hidden=!manualBasket&&data.separate_orders.missing_articles.length===0;
+  if(manualBasket){
+    missing.textContent='Egen inköpslista: bara granskade hela kassor jämförs. Separata beställningar beräknas inte.';
+  }else if(!missing.hidden){
     const subtotal=data.separate_orders.verified_subtotal;
     missing.textContent='Separatpris saknas för '+data.separate_orders.missing_articles.join(', ')+'.'+
       (subtotal?' Känd delsumma för övriga artiklar: '+toMoney(subtotal.total)+'.':'');
   }
+  const candidates=data.search_links||[];
+  search.hidden=candidates.length===0;
+  for(const entry of candidates){
+    const row=document.createElement('li');
+    const link=node('a',entry.merchant+' · '+entry.brand+' '+entry.article);
+    link.href=entry.url;
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    row.append(link);
+    links.append(row);
+  }
+  const result=data.catalog;
+  catalog.hidden=!result;
+  if(result){
+    const labels={
+      no_match:'ingen säker katalogträff i sökningen',
+      provider_error:'söktjänsten svarade inte som väntat',
+      rate_limited:'sökgränsen nåddes',
+      provider_unavailable:'söktjänsten nekade åtkomst',
+      budget_reached:'den här körningens sökgräns nåddes',
+      not_configured:'TinySearch-nyckel saknas'
+    };
+    const states={
+      not_run:'Ingen automatisk sökning gjord. Välj Sök katalogen med TinySearch i startmenyn.',
+      invalid:'Den sparade sökningen kunde inte läsas.',
+      stale:'Det sparade sökresultatet är för gammalt. Gör en ny sökning.',
+      scope_changed:'Sökningen hör till en annan inköpslista.'
+    };
+    catalogState.textContent=result.state==='catalog_only'?
+      'Möjliga träffar från TinySearch. Pris, lager, förpackning och kassa är inte verifierade. '+
+        new Date(result.observed).toLocaleString('sv-SE'):states[result.state]||'';
+    for(const entry of result.rows){
+      const label=entry.merchant+' · '+entry.brand+' '+entry.article;
+      if(entry.hits.length===0)catalogRows.append(node('li',label+' · '+labels[entry.status]));
+      for(const hit of entry.hits){
+        const row=document.createElement('li');
+        const link=node('a',label+(hit.kind==='page_mention'?' · omnämns på sidan':' · möjlig produktsida'));
+        link.href=hit.url;link.target='_blank';link.rel='noopener noreferrer';
+        row.append(link);catalogRows.append(row);
+      }
+    }
+  }
   const report=data.capture_coverage;
   rejected.hidden=!report;
   if(!rejected.hidden){
-    coverage.textContent=report.complete?'Båda testbutikernas sparade samfraktspriser gick att granska.':
+    coverage.textContent=report.complete?(report.merchants.length===1?
+      'En butik har granskats för det här fraktsättet. Ingen prisjämförelse mellan butiker.':
+      'Alla butiker i underlaget har granskade priser för samma fraktsätt.'):
+      report.merchants.length===1?'Ingen aktuell granskad kassa för det här fraktsättet.':
       'Ofullständig jämförelse. Alternativen ovan gäller bara de priser som gick att granska.';
     const labels={
       verified:'verifierad samfrakt', stale_or_future:'ingen aktuell observation',
       capture_missing:'sparad kassa saknas', checkout_unavailable:'kassan gick inte att läsa',
+      invalid_manual_capture:'ogiltigt sparat underlag för butiken',
+      conflicting_manual_captures:'motstridiga underlag för samma tid',
+      too_many_saved_reviews:'för många sparade kassor i sessionen',
+      access_blocked:'automatisk åtkomst blockerades', empty_cart:'den hämtade kassan var tom',
+      checkout_unconfirmed:'kassan kunde inte verifieras från en läsning av sidan',
       shipping_unconfirmed:'frakten kunde inte verifieras', capture_timeout:'avläsningen tog för lång tid',
       delivery_scope_mismatch:'annat postnummer eller fraktsätt', basket_mismatch:'annan varukorg',
       timestamp_unconfirmed:'observationstid saknas'
@@ -121,8 +189,8 @@ async function load(){
   const started=performance.now(), wallStarted=Date.now();
   reload.disabled=true;
   status.textContent='Läser kassaunderlagen…';scope.textContent='';
-  saving.hidden=alternatives.hidden=list.hidden=rejected.hidden=freshness.hidden=true;
-  cards.replaceChildren();items.replaceChildren();stores.replaceChildren();
+  saving.hidden=alternatives.hidden=list.hidden=rejected.hidden=freshness.hidden=search.hidden=catalog.hidden=true;
+  cards.replaceChildren();items.replaceChildren();stores.replaceChildren();links.replaceChildren();catalogRows.replaceChildren();
   try{
     const response=await fetch('/api/purchase-plan',{cache:'no-store'});
     if(!response.ok)throw Error();
@@ -157,9 +225,19 @@ def _load_json(path):
     return json.loads(data)
 
 
-def application(evidence, *, reviewed_capture=None, clock=None):
+def application(evidence, *, reviewed_capture=None, manual_captures=(), basket_file=None, clock=None,
+                read_session_reviews=None, read_session_catalog=None):
     """Serve only fixed local files; the browser cannot pass filesystem paths."""
     paths = tuple(evidence)
+    manual_files = tuple(manual_captures)
+    if basket_file is not None and (paths or reviewed_capture is not None):
+        raise ValueError("A custom basket cannot use demo or separate-order evidence")
+    if read_session_reviews is not None and (basket_file is None or manual_files):
+        raise ValueError("Session reviews require a custom basket without separate manual files")
+    if read_session_catalog is not None and basket_file is None:
+        raise ValueError("Catalog results require a custom basket")
+    if len(manual_files) > 2:
+        raise ValueError("Expected at most two manually reviewed files")
 
     def app(env, start_response):
         path = env.get("PATH_INFO")
@@ -173,10 +251,31 @@ def application(evidence, *, reviewed_capture=None, clock=None):
             try:
                 carts, failures = ([], {}) if reviewed_capture is None else read_capture(
                     _load_json(reviewed_capture), allow_partial=True)
+                basket = normalize_basket(_load_json(basket_file)) if basket_file is not None else None
+                if read_session_reviews is None:
+                    manual = [read_manual(_load_json(p), basket=basket) for p in manual_files]
+                else:
+                    manual, failures = read_session_reviews(basket)
+                if len({c.source_url for c in manual}) != len(manual):
+                    raise ValueError("Duplicate manually reviewed merchants")
+                if any(c.source_url in {other.source_url for other in carts} for c in manual):
+                    raise ValueError("Do not combine manual and browser evidence for the same merchant")
+                for quote in manual:
+                    failures.pop(urlsplit(quote.source_url).hostname.removeprefix("www."), None)
+                carts.extend(manual)
                 now = None if clock is None else clock()
-                body = compare_checkout_options([_load_json(p) for p in paths], carts, now=now)
-                if reviewed_capture is not None:
-                    body["capture_coverage"] = capture_report(body, failures)
+                documents = basket_cases(basket) if basket is not None else [_load_json(p) for p in paths]
+                body = compare_checkout_options(documents, carts, now=now)
+                if basket is not None:
+                    body["comparison_mode"] = "custom_manual_basket"
+                    body["search_links"] = search_links(basket)
+                    if read_session_catalog is not None:
+                        body["catalog"] = read_session_catalog(basket, now)
+                if reviewed_capture is not None or manual_files or basket is not None:
+                    body["capture_coverage"] = capture_report(
+                        body, failures, expected_merchants=shops_for(basket) if basket is not None else None)
+                    if manual_files or basket is not None:
+                        body["capture_coverage"]["source"] = "saved_capture_with_manual_review"
                 deadline = body["next_recheck_at"]
                 # Existing freshness rule includes the exact 24-hour boundary.
                 # Round down for the browser so it never paints an already expired response.

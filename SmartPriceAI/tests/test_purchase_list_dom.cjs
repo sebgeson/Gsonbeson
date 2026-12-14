@@ -69,5 +69,28 @@ const prices = x => x.dom['#cards'].children.map(card=>card.children[1].textCont
   await flush();
   assert.match(y.dom['#status'].textContent,/Kunde inte läsa/);
   assert.equal(y.state.count,2);
+  const n = setup([{data:{...samples.none, search_links:[{
+    merchant:'mekanika.se', brand:'Exempel', article:'abc',
+    url:'https://www.google.com/search?q=example'
+  }]}}]);
+  await flush();
+  const link=n.dom['#search-links'].children[0].children[0];
+  assert.equal(link.href,'https://www.google.com/search?q=example');
+  assert.equal(link.rel,'noopener noreferrer');
+  assert.match(link.textContent,/mekanika.*Exempel abc/);
+  assert.equal(n.dom['#search'].hidden,false);
+  assert.deepEqual(prices(n),[], 'search links are never ranked');
+  const cat = setup([{data:{...samples.none,catalog:{state:'catalog_only',
+    observed:'2026-12-14T01:53:00Z',rows:[
+      {merchant:'mekanika.se',brand:'Demo',article:'ABC',status:'found',
+       hits:[{kind:'page_mention',url:'https://mekanika.se/kategori/demo'}]},
+      {merchant:'oljemagasinet.se',brand:'Demo',article:'ABC',status:'rate_limited',hits:[]}
+    ]}}}]);
+  await flush();
+  assert.equal(cat.dom['#catalog'].hidden,false);
+  assert.match(cat.dom['#catalog-state'].textContent,/Pris, lager, förpackning och kassa är inte verifierade/);
+  assert.match(cat.dom['#catalog-rows'].children[0].children[0].textContent,/omnämns på sidan/);
+  assert.match(cat.dom['#catalog-rows'].children[1].textContent,/sökgränsen nåddes/);
+  assert.deepEqual(prices(cat), [], 'catalog candidates are never ranked');
   console.log('DOM: expiry, tab return, stale in transit, and failed reload passed');
 })().catch(err=>{console.error(err); process.exitCode=1});

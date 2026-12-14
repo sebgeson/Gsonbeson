@@ -64,7 +64,8 @@ _VARIANTS = {
     _MEKANIKA: ("mekanika.se", _mekanika_basket),
     _OLJEMAGASINET: ("oljemagasinet.se", _oljemagasinet_basket),
 }
-_FAILURES = frozenset({"checkout_unavailable", "shipping_unconfirmed", "capture_timeout"})
+_FAILURES = frozenset({"checkout_unavailable", "shipping_unconfirmed", "capture_timeout",
+                       "access_blocked", "empty_cart", "checkout_unconfirmed"})
 
 
 def read_capture(raw, *, allow_partial=False):
@@ -109,6 +110,7 @@ def read_capture(raw, *, allow_partial=False):
             site, entry["observed"], "45530", "PostNord bemannat ombud", "SEK",
             ",".join(f"{sku}={qty}" for sku, qty in sorted(items.items())),
             format(goods, ".2f"), format(shipping, ".2f"), "0.00", format(total, ".2f"),
+            evidence_origin="reviewed_browser_capture",
         ))
     for site, (merchant, _) in _VARIANTS.items():
         if site not in seen:
@@ -120,16 +122,18 @@ def read_carts(raw):
     return read_capture(raw)[0]
 
 
-def capture_report(options, failures):
+def capture_report(options, failures, *, expected_merchants=None):
     """Describe replay coverage, not whether a real run was unattended."""
     accepted = {o["merchant"] for o in options["options"] if o["kind"] == "combined_cart"}
     rejected = {o["merchant"]: o["reason"] for o in options["excluded_combined_carts"]}
+    expected = (tuple(merchant for merchant, _ in _VARIANTS.values())
+                if expected_merchants is None else tuple(expected_merchants))
     merchants = [
         {"merchant": merchant, "status": "verified" if merchant in accepted
          else failures.get(merchant, rejected.get(merchant, "unverified"))}
-        for merchant, _ in _VARIANTS.values()
+        for merchant in expected
     ]
-    return {"source": "saved_capture", "complete": len(accepted) == len(_VARIANTS),
+    return {"source": "saved_capture", "complete": bool(expected) and set(expected) <= accepted,
             "merchants": merchants}
 
 

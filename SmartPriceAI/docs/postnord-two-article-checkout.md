@@ -119,3 +119,99 @@ en återstående kassa och separata köp kan jämföras. Utan
 `--allow-partial` avvisas en ofullständig råfil. Utan `--reviewed`
 ges ingen rankning. Den lokala inköpslistan visar butik för butik
 vad som gick att granska och flaggar ofullständig täckning.
+
+### Ett repeterbart offlineprov för alfan
+
+Kör `python -B -m examples.verify_alpha_replay` från `SmartPriceAI`
+eller öppna `SmartPriceAI/scripts/Verifiera-Alpha.cmd` på Windows.
+`--json` returnerar maskinläsbara delresultat. Returkoden är 0 bara
+om samtliga åtta kontroller godkänts, annars 1. Referensfilerna
+kontrolleras med SHA-256 (normala Windows-radslut tillåts); ändrade
+siffror eller tidsstämplar kan därför inte passera som gamla
+referensresultat. Provet täcker full jämförelse, saknad frakt, saknad
+kassa från båda, utgångna priser, felaktig kassatotal, krav på full
+import och att API:t inte kan skriva eller byta underlagsfil via URL.
+
+Körprovet använder en styrd klocka och sparade filer. Inga butikssidor
+öppnas, inga portar behöver öppnas, inga notiser schemaläggs och
+ingen produktionssynk görs. Rapporten markerar både livehämtning och
+produktionssynk som inte testade även när alla offlinekontroller går igenom.
+
+### Förkontroll med TinyFetch (läsning, ingen korgändring)
+
+Från `SmartPriceAI`: `python -B -m examples.tinyfetch_checkout_preflight RESPONSE.json`.
+Den kända officiella produktadressen kontrolleras för artikel-ID. En
+tillgänglig produktsida är **inte** ett verifierat checkoutpris. En tom
+kassa, åtkomstspärr, omdirigering, uteblivet svar eller totalsumma utan
+verifierad korg kan aldrig generera en offert. Verktyget lämnar exit 2
+för en i övrigt giltig läsrapport (checkout ej verifierad) och exit 1
+för oläsbart underlag eller oväntade källor.
+
+`--failure-markers` ger begränsade poster som inköpsvyn eller importens
+delläge kan läsa. De innehåller inga sidtexter, sessionslänkar eller
+priser. Granskade fristående ordrar kan visas separat om de fortfarande
+är giltiga, men läsrapporten varken bekräftar eller ersätter dem.
+
+Läsprovet 14 december 2026: Mekanikas två artikel-ID:n gick att läsa,
+men Mekanikas publika kassa var tom. TinyFetch rapporterade blockerad
+åtkomst vid Oljemagasinets båda produktsidor och kassa. Inga nya
+samfraktsbelopp, inga inloggningar, inga köp, inga debiterade webbläsaranrop
+och ingen produktionssynk.
+
+### Förkalkyl från publika priser när kassan inte går att verifiera
+
+Från `SmartPriceAI`: `python -B -m examples.public_catalog_budget`
+(eller `--json`). Kodspåret är avsiktligt skilt från kassaimporten
+och ger varken vinnare, besparing eller verifierad frakt till ett
+postnummer. Gammalt eller framtida underlag visar inga belopp.
+Inga butiker kontaktas när kommandot körs.
+
+På [Oljemagasinets leveranssida](https://www.oljemagasinet.se/leveranser)
+stod PostNord till utlämningsställe 69 kr. Deras publika
+[P21W-tvåpack](https://www.oljemagasinet.se/produkt/osram-original-p21w-2-pack)
+och [R5W-tvåpack](https://www.oljemagasinet.se/produkt/osram-original-r5w-2-pack)
+gav en förkalkyl på 38 + 69 = 107 kr före eventuella avgifter.
+[Mekanika](https://www.mekanika.se/support) hänvisar till det valda
+fraktsättet i kassan; här kan därför bara varusumman 46 kr visas.
+De äldre granskade kassaresultaten är en separat källa och uppdateras
+inte av detta prov. Ingen publik dokumentation om ett kassapris-API
+hittades på de granskade butikssidorna.
+
+### Guidad manuell kontroll
+
+Kör `python -B -m examples.guided_checkout_review fil.json` från
+`SmartPriceAI`. Läs av en faktisk kassa själv och fyll i endast
+testets postnummer, fysisk kvantitet, observationstid med tidszon
+och beloppen som visas. Butiksadressen väljs från två fasta butiker;
+inga sessionslänkar eller personuppgifter ska anges. Ta inte värden
+från förkalkylen. Välj ett nytt filnamn: en befintlig fil skrivs inte
+över och avbruten granskning sparas inte.
+
+Till inköpsvyn: kör `python -B -m examples.open_private_alpha --purchase-list
+examples/s80-postnord-kassaprov-2026-12-14.json examples/s80-postnord-r5w-2026-12-14.json
+--manual-capture fil.json` i en rad. Lägg till `--manual-capture annan.json`
+för andra butiken. Ange inte samma butik både som manuellt underlag och
+som importerad webbläsarkorg. Nytt manuellt underlag märks ut tydligt;
+det bevisar inte självständig insamling och löper ut på samma 24-timmarsgräns.
+
+### Egna artiklar i den guidade granskningen
+
+1. Skapa listan: `python -B -m examples.manual_basket egen-lista.json`.
+   Ange svenskt postnummer och 1–50 exakta artikelnummer, märke samt
+   fysiskt antal. `examples/custom-basket-example.json` innehåller
+   tre påhittade artikelnummer utan prisdata.
+2. Läs av en riktig kassa hos Mekanika eller Oljemagasinet för samma
+   lista och valt bemannat PostNord-ombud. Kör guiden med
+   `python -B -m examples.guided_checkout_review mekanika.json --basket egen-lista.json`.
+   Den frågar om varje antal och kräver uttrycklig bekräftelse av
+   märken, artikelnummer och att ingen extra rad finns.
+3. Öppna den lokala vyn med
+   `python -B -m examples.open_private_alpha --basket egen-lista.json --manual-capture mekanika.json`.
+   Ange ytterligare `--manual-capture oljemagasinet.json` för den andra butiken.
+   Läget jämför bara hela kassor. Det använder inte lampdemon eller äldre
+   separatpriser. Det godtar inte annan artikel, annat märke, antal
+   eller postnummer än aktuell lista. Utgångna belopp rankas inte.
+
+Butikerna, SEK och leveransklassen är medvetet avgränsade i denna alfa.
+Verktyget kontrollerar att underlaget stämmer med listans scope; det
+verifierar inte passform, varumärkets äkthet eller livehämtning.

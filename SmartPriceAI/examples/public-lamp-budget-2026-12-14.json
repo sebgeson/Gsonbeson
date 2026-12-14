@@ -1,0 +1,21 @@
+{
+  "reviewed_at": "2026-12-14T02:30:00Z",
+  "currency": "SEK",
+  "items": {"7506": 2, "5007": 2},
+  "merchants": {
+    "mekanika.se": {
+      "lines": {
+        "7506": {"url": "https://www.mekanika.se/produkt/glodlampa-p21w/gl-7506", "pack": 1, "price": "12.00"},
+        "5007": {"url": "https://www.mekanika.se/produkt/glodlampa-r5w/gl-5007", "pack": 1, "price": "11.00"}
+      },
+      "shipping": {"url": "https://www.mekanika.se/support", "basis": "checkout_only", "amount": null, "service": "PostNord bemannat ombud"}
+    },
+    "oljemagasinet.se": {
+      "lines": {
+        "7506": {"url": "https://www.oljemagasinet.se/produkt/osram-original-p21w-2-pack", "pack": 2, "price": "19.00"},
+        "5007": {"url": "https://www.oljemagasinet.se/produkt/osram-original-r5w-2-pack", "pack": 2, "price": "19.00"}
+      },
+      "shipping": {"url": "https://www.oljemagasinet.se/leveranser", "basis": "published_pickup_tariff", "amount": "69.00", "service": "PostNord bemannat ombud"}
+    }
+  }
+}

@@ -154,3 +154,78 @@ To compare those already reviewed combined carts with the separate orders, run
 `python -m examples.review_postnord_two_article`. The shortcut passes two
 explicit `--reviewed-cart` records to the same CLI and does not fetch or update
 anything. After the quotes expire, the shortcut does not recommend a seller.
+
+### Egen inköpslista med PostNord-hemleverans (AK24)
+
+Skapa en lista med `python -B -m examples.manual_basket lista.json --delivery home`.
+Utan flaggan gäller bemannat PostNord-ombud (Mekanika och Oljemagasinet), som
+för gamla listor. Hemleveranslistan använder bara AK24. I dess kassa ska
+**Leverans hem eller till företaget POSTNORD** vara valt, inte paketbox,
+ombud eller FedEx. Bekräfta rätt artiklar, antal, postnummer och totalsumma
+i SEK inklusive moms innan du sparar:
+
+```sh
+python -B -m examples.guided_checkout_review ak24.json --basket lista.json
+python -B -m examples.open_private_alpha --basket lista.json --manual-capture ak24.json
+```
+
+Skapa en separat lista för varje leveranssätt. Guiden blandar inte fraktklasser,
+beräknar inte separata ordrar och kallar inte en ensam butik billigast.
+Underlaget gäller högst 24 timmar från den faktiska observationen. Guiden
+hämtar inga nya priser och lägger inga beställningar.
+
+### Ett arbetsflöde för en hel inköpslista
+
+Kör `python -B -m examples.shopping_workflow JÄMFÖRELSEMAPP`. Skapa eller
+återöppna en lista, välj bemannat PostNord-ombud eller hemleverans, ta fram
+söklänkar för exakta märken och artikelnummer, spara butikskassor som du
+faktiskt har granskat och öppna jämförelsen. Skapa en annan mapp för en
+annan lista, ett annat postnummer eller ett annat fraktsätt.
+
+Söksteget ger klickbara/kopierbara externa söklänkar, inte en automatiskt
+inhämtad katalog eller kassa. Inget nätanrop sker innan du själv öppnar en
+söklänk. Länken överför bara butik, märke och artikelnummer, inte postnummer
+eller antal. `--links-json` skriver länkarna utan att öppna dem.
+
+Guidad registrering sparar varje observation utan att skriva över den
+tidigare. Bara en butiks senaste giltiga observationsdata används. Om en
+butiks filer är ogiltiga eller motstridiga visas det för den butiken utan att
+övrigas kassor försvinner. Underlag med utgången observation rankas inte.
+`--view --no-browser` startar den lokala vyn utan att öppna den i webbläsaren.
+Ingen beställning, molnsynk eller obemannad kassainsamling ingår.
+
+#### Automatisk katalogsökning
+
+Välj **4) Sök katalogen med TinySearch** eller kör
+`python -B -m examples.shopping_workflow MAPP --catalog-search`.
+Det kräver en redan konfigurerad `TINYFISH_API_KEY`; söklänkarna fungerar utan den.
+TinySearch är enligt [leverantörens prislista](https://www.tinyfish.ai/pricing)
+gratis inom de publicerade gränserna. SmartPrice gör högst 20 sökanrop per
+körning, avbryter vidare anrop vid kvot- eller åtkomstfel och använder aldrig
+TinyAgent eller TinyBrowser. Bara butik, märke och artikelnummer skickas.
+
+Resultat visas i **Katalogträffar** i jämförelsevyn. Ett omnämnande på en
+kategorisida är en svagare ledtråd än en möjlig produktsida. Båda behöver
+kontrolleras: pris, lager, antal i förpackningen och passform är inte
+validerade. Katalogträffar deltar aldrig i ranking, även om en sökträff
+innehöll ett pris. Om leverantören inte hittar något betyder det inte att
+butiken saknar artikeln. Resultatet sparas lokalt för samma lista i högst
+24 timmar. Inga anrop görs när vyn bara öppnas eller uppdateras.
+
+### Lokalt acceptansprov för en framtida kassaoffert
+
+Kör `python -B -m examples.quote_acceptance` eller lägg till `--json`.
+Provet kör 30 fall med fiktiva uppgifter. En komplett gästkassa matchas mot
+en separat, manuellt granskad referens. Testet avvisar bland annat en
+icke godkänd butik/fraktklass, blockerad åtkomst, saknad frakt, fel artikel,
+förpackning eller antal, fel land/postnummer, gammal offert, oklar moms
+och totalsummor som inte stämmer. Det kontrollerar även delbeloppen när
+två offerter råkar ge samma total.
+
+Endast det lokala provet får godkännas. Det öppnar inga nätverksanslutningar,
+kopplar inte in ett butiks-API, påverkar inte prisrankningar och kan inte
+lägga en beställning. I en framtida pilot måste butikens verkliga tillstånd,
+gästkorgens isolering, anslutningens identitet och den oberoende referensen
+verifieras utanför testet. Etiketter i JSON eller en grön testrad är inte
+ett bevis på de sakerna. Bekräfta autentisering, fraktsätt och eventuella
+avgifter med den aktuella butiken innan en adapter skrivs.
