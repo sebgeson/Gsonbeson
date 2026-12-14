@@ -26,6 +26,32 @@ class PostNordProbeImport(unittest.TestCase):
     def test_default_does_not_rank_unreviewed_capture(self):
         raw = import_capture(self.data, now=self.clock)
         self.assertEqual(report(raw["case"], raw["observations"], now=self.clock)["offers"], [])
+        self.assertIs(raw["capture_context"]["isolated_cold_start_reported"], False)
+
+    def test_real_shared_profile_fixture_is_not_cold_start_evidence(self):
+        with self.assertRaisesRegex(ValueError, "isolated profile"):
+            import_capture(self.data, reviewed=True, require_cold_start=True, now=self.clock)
+
+    def test_reviewed_cold_start_requires_strict_metadata(self):
+        self.data["browser_profile_isolation_verified"] = True
+        with self.assertRaisesRegex(ValueError, "explicitly reviewed"):
+            import_capture(self.data, require_cold_start=True, now=self.clock)
+        accepted = import_capture(self.data, reviewed=True, require_cold_start=True, now=self.clock)
+        self.assertIs(accepted["capture_context"]["isolated_cold_start_reported"], True)
+        for field, invalid_values in (
+            ("browser_profile_isolation_verified", (None, False, "true", 1)),
+            ("started_from_empty_test_carts", (None, False, "true", 1)),
+            ("manual_corrections_during_run", (None, False, 1, -1, "0", 0.0)),
+        ):
+            for value in invalid_values:
+                with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                    import_capture({**self.data, field: value}, reviewed=True,
+                                   require_cold_start=True, now=self.clock)
+
+    def test_shared_profile_evidence_can_still_be_ranked_after_review(self):
+        raw = import_capture(self.data, reviewed=True, now=self.clock)
+        self.assertIs(raw["capture_context"]["browser_profile_isolation_reported"], False)
+        self.assertEqual(len(report(raw["case"], raw["observations"], now=self.clock)["offers"]), 2)
 
     def test_bad_scope_price_or_timestamp_rejected(self):
         baseline = self.data["results"][1].copy()

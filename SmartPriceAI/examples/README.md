@@ -118,3 +118,11 @@ converts the reviewed-source benchmark format without network access. The
 import refuses wrong scope, incomplete or duplicate runs, inconsistent prices,
 and old captures. Add `--reviewed` only after a person reviews both source
 checkouts. Pass the resulting file to `examples.open_private_alpha --checkout-evidence`.
+
+For the cold-start acceptance test only, run the same importer with
+`--reviewed --require-cold-start`. It refuses the historical shared-profile
+capture above, a missing isolation report, nonempty starting carts or any
+manual correction. Output keeps these declarations under `capture_context`
+separately from each offer's review status. The flag checks the recorded
+evidence; it does not inspect a live browser or establish that a declared
+profile was really isolated. The reviewer must check that separately.

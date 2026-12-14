@@ -1,5 +1,6 @@
 import unittest
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone, timedelta
 from providers.structured import structured
 from src.pipeline import run_pipeline
@@ -9,7 +10,7 @@ from src.sheets import HEADERS
 class LiveRegressions(unittest.TestCase):
     def test_collection_timestamp(self):
         sheet=[list(HEADERS)]
-        with sqlite3.connect(":memory:") as db:
+        with closing(sqlite3.connect(":memory:")) as db, db:
             def collect():
                 import time
                 time.sleep(.01)
