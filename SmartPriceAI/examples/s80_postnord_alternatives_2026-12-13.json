@@ -1,0 +1,37 @@
+{
+  "case": {
+    "brand": "OSRAM", "product_id": "7506", "quantity": 2, "postcode": "45530",
+    "delivery_method": "PostNord bemannat ombud", "currency": "SEK",
+    "approved_hosts": ["oljemagasinet.se", "batteributik.se", "autodoc.se"]
+  },
+  "observations": [
+    {
+      "source_url": "https://www.oljemagasinet.se/index.php?product_id=2137&route=product%2Fproduct",
+      "shipping_policy_url": "https://www.oljemagasinet.se/leveranser",
+      "brand": "OSRAM", "product_id": "7506", "merchant_sku": "OSR-750602B",
+      "quantity": 2, "units_per_order_item": 2, "order_quantity": 1, "min_order_quantity": 1,
+      "postcode": null, "delivery_method": "PostNord bemannat ombud", "currency": "SEK",
+      "stock": "in_stock", "vat_included": true, "price": "19.00", "shipping": "69.00", "fees": "0.00", "total": "88.00",
+      "checkout_reviewed": false,
+      "note": "The two-piece retail pack and generic PostNord Service Point checkout total were visible. No postcode-specific checkout or pickup point was confirmed."
+    },
+    {
+      "source_url": "https://www.batteributik.se/product/17739/osram-original-p21w-12v",
+      "brand": "OSRAM", "product_id": "7506", "merchant_sku": "10-7506",
+      "quantity": 2, "order_quantity": 2, "units_per_order_item": null,
+      "postcode": "45530", "delivery_method": "PostNord Collect SE", "currency": "SEK", "settlement_currency": "EUR",
+      "price_display_currency": "SEK", "total": "177.75", "settlement_total": "15.00",
+      "checkout_reviewed": false,
+      "note": "Two order units. The displayed SEK amount is not the amount charged; exact payment total is in EUR. The specific pickup point and number of bulbs per sellable unit were not established."
+    },
+    {
+      "source_url": "https://www.autodoc.se/osram/1667533",
+      "shipping_policy_url": "https://www.autodoc.se/services/frakt",
+      "brand": "OSRAM", "product_id": "7506", "gtin": "4050300838120",
+      "quantity": 2, "units_per_order_item": 1, "order_quantity": 2,
+      "postcode": null, "delivery_method": null, "currency": "SEK", "vat_included": true,
+      "price": "14.99", "checkout_reviewed": false,
+      "note": "29.98 SEK for two physical bulbs confirmed on product page; no clean checkout or postcode-specific rate observed."
+    }
+  ]
+}

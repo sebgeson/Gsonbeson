@@ -1,0 +1,30 @@
+[
+  {
+    "url": "https://www.mekanika.se/kassa",
+    "observed": "2026-12-14T01:52:03.847Z",
+    "postcode": "45530",
+    "delivery": "PostNord Service Point",
+    "goods": "46 kr",
+    "shipping": "39 kr",
+    "total": "85 kr",
+    "lines": [
+      "- row \"Glödlampa P21W - GL-7506 Glödlampa P21W GL-7506 I lager 2 12 kr 24 kr Uppdatera Ta bort\":",
+      "- row \"Glödlampa R5W - GL-5007 Glödlampa R5W GL-5007 I lager 2 11 kr 22 kr Uppdatera Ta bort\":"
+    ]
+  },
+  {
+    "url": "https://www.oljemagasinet.se/kassa",
+    "observed": "2026-12-14T01:52:43.297Z",
+    "postcode": "455 30",
+    "delivery": "PostNord Service Point",
+    "goods": "38 kr",
+    "shipping": "69 kr",
+    "total": "107 kr",
+    "lines": [
+      "- button \"Ta bort Osram Original R5W 2-pack\":",
+      "- spinbutton \"Kvantitet\": \"1\"",
+      "- button \"Ta bort Osram Original P21W 2-pack\":",
+      "- spinbutton \"Kvantitet\": \"1\""
+    ]
+  }
+]

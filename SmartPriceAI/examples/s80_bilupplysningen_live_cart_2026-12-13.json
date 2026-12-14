@@ -1,0 +1,16 @@
+{
+  "source": "bilupplysningen.se",
+  "observed": "2026-12-13T21:57:11+00:00",
+  "scope": {"country": "SE", "postcode": "45530", "city": "Munkedal", "quantity": 2, "sku": "OS7506"},
+  "product_url": "https://bilupplysningen.se/product/ba15s-p21w-osram-original-line/",
+  "unit_price": "15.00",
+  "rate_options": [{"label": "DSV-Ombud", "shipping_incl_vat": "105.00", "selected": true}],
+  "cart_items": "24.00",
+  "cart_shipping": "84.00",
+  "cart_fees": "0.00",
+  "cart_total": "135.00",
+  "cart_total_tax": "27.00",
+  "shipping_calculated": true,
+  "classification": "cart_candidate_unreviewed",
+  "test_cart_cleared": true
+}

@@ -1,0 +1,11 @@
+{
+  "case": {
+    "brand": "OSRAM", "product_id": "7506", "quantity": 2, "postcode": "45530",
+    "delivery_method": "PostNord hemleverans", "currency": "SEK",
+    "approved_hosts": ["ak24.se", "vorto.se"]
+  },
+  "observations": [
+    {"source_url": "https://www.ak24.se/sv/bildelar/osram-7506", "error": "bot_blocked"},
+    {"source_url": "https://vorto.se/reservdel/osram-646/7506", "error": "bot_blocked"}
+  ]
+}

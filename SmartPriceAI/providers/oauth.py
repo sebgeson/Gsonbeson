@@ -19,7 +19,9 @@ def exchange(fields):
                 raise APIError()
             return json.loads(data)
     except HTTPError as exc:
-        raise APIError(exc.code) from None
+        with exc:
+            status = exc.code
+        raise APIError(status) from None
     except (URLError, OSError, ValueError):
         raise APIError() from None
 

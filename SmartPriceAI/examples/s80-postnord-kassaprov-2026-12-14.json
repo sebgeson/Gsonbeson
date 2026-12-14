@@ -1,0 +1,73 @@
+{
+  "capture_method": "isolated_edge_browser_and_manual_checkout_screenshot_review",
+  "audit": {
+    "browser_profile": "new_unsigned_edge_profile",
+    "empty_test_carts_verified": true,
+    "automatic_two_merchant_cold_start_verified": false,
+    "selected_delivery_scope_verified": true,
+    "named_pickup_point_verified": false,
+    "order_submitted": false
+  },
+  "case": {
+    "brand": "OSRAM",
+    "product_id": "7506",
+    "quantity": 2,
+    "postcode": "45530",
+    "delivery_method": "PostNord bemannat ombud",
+    "currency": "SEK",
+    "approved_hosts": [
+      "mekanika.se",
+      "oljemagasinet.se"
+    ]
+  },
+  "observations": [
+    {
+      "source_url": "https://www.mekanika.se/produkt/glodlampa-p21w/gl-7506",
+      "merchant_sku": "GL-7506",
+      "brand": "OSRAM",
+      "product_id": "7506",
+      "quantity": 2,
+      "units_per_order_item": 1,
+      "order_quantity": 2,
+      "min_order_quantity": 1,
+      "postcode": "45530",
+      "delivery_method": "PostNord bemannat ombud",
+      "merchant_delivery_label": "PostNord Service Point",
+      "currency": "SEK",
+      "stock": "in_stock",
+      "vat_included": true,
+      "price": "12.00",
+      "shipping": "39.00",
+      "fees": "0.00",
+      "total": "63.00",
+      "checkout_reviewed": true,
+      "observed": "2026-12-14T01:21:13.776Z",
+      "note": "Started with an empty cart in an isolated Edge profile. Two GL-7506 singles cost 24 SEK; displayed PostNord Service Point cost 39 SEK with postcode 45530 entered. No named pickup point or final order was verified.",
+      "evidence": "isolated Edge checkout reading"
+    },
+    {
+      "source_url": "https://www.oljemagasinet.se/produkt/osram-original-p21w-2-pack",
+      "merchant_sku": "OSR-750602B",
+      "brand": "OSRAM",
+      "product_id": "7506",
+      "quantity": 2,
+      "units_per_order_item": 2,
+      "order_quantity": 1,
+      "min_order_quantity": 1,
+      "postcode": "45530",
+      "delivery_method": "PostNord bemannat ombud",
+      "merchant_delivery_label": "PostNord Service Point",
+      "currency": "SEK",
+      "stock": "in_stock",
+      "vat_included": true,
+      "price": "19.00",
+      "shipping": "69.00",
+      "fees": "0.00",
+      "total": "88.00",
+      "checkout_reviewed": true,
+      "observed": "2026-12-14T01:28:32.979Z",
+      "note": "Manual screenshots showed a 19 SEK two-pack, 69 SEK shipping and 88 SEK displayed total; PostNord Service Point remained selected at 69 SEK with postcode 45530 and city Munkedal shown. The checkout still asks for an address to show specific pickup points. No named pickup point or final order was verified.",
+      "evidence": "manual checkout screenshot review"
+    }
+  ]
+}
