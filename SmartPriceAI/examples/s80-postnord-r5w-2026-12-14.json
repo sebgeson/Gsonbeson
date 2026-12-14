@@ -1,0 +1,65 @@
+{
+  "capture_method": "reviewed_browser_checkout_single_article",
+  "case": {
+    "brand": "OSRAM",
+    "product_id": "5007",
+    "quantity": 2,
+    "postcode": "45530",
+    "delivery_method": "PostNord bemannat ombud",
+    "currency": "SEK",
+    "approved_hosts": [
+      "mekanika.se",
+      "oljemagasinet.se"
+    ]
+  },
+  "observations": [
+    {
+      "brand": "OSRAM",
+      "product_id": "5007",
+      "quantity": 2,
+      "postcode": "45530",
+      "delivery_method": "PostNord bemannat ombud",
+      "merchant_delivery_label": "PostNord Service Point",
+      "currency": "SEK",
+      "stock": "in_stock",
+      "vat_included": true,
+      "fees": "0.00",
+      "min_order_quantity": 1,
+      "checkout_reviewed": true,
+      "evidence": "browser checkout reading",
+      "source_url": "https://www.mekanika.se/produkt/glodlampa-r5w/gl-5007",
+      "merchant_sku": "GL-5007",
+      "units_per_order_item": 1,
+      "order_quantity": 2,
+      "price": "11.00",
+      "shipping": "39.00",
+      "total": "61.00",
+      "observed": "2026-12-14T01:45:53.447Z",
+      "note": "Two singles, PostNord Service Point selected at postcode 45530. No named pickup point or order verified."
+    },
+    {
+      "brand": "OSRAM",
+      "product_id": "5007",
+      "quantity": 2,
+      "postcode": "45530",
+      "delivery_method": "PostNord bemannat ombud",
+      "merchant_delivery_label": "PostNord Service Point",
+      "currency": "SEK",
+      "stock": "in_stock",
+      "vat_included": true,
+      "fees": "0.00",
+      "min_order_quantity": 1,
+      "checkout_reviewed": true,
+      "evidence": "browser checkout reading",
+      "source_url": "https://www.oljemagasinet.se/produkt/osram-original-r5w-2-pack",
+      "merchant_sku": "OSR-50072BL",
+      "units_per_order_item": 2,
+      "order_quantity": 1,
+      "price": "19.00",
+      "shipping": "69.00",
+      "total": "88.00",
+      "observed": "2026-12-14T01:46:27.326Z",
+      "note": "One confirmed two-pack, PostNord Service Point selected at postcode 45530. No named pickup point or order verified."
+    }
+  ]
+}

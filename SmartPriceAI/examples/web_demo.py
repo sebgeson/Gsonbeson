@@ -6,11 +6,31 @@ from wsgiref.simple_server import make_server
 from src.web_api import create_app
 
 HTML = """<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SmartPrice AI</title><style>
-body{font:16px system-ui;background:#101827;color:#eef3ff;margin:auto;max-width:900px;padding:24px}form{display:flex;flex-wrap:wrap;gap:12px}input,select,button{font:inherit;padding:12px;border-radius:8px}article{background:#1e293b;padding:16px;margin:12px 0;border-radius:12px}a{color:#9ed5ff}
-</style><h1>SmartPrice AI</h1><p>Priser från en lokal ögonblicksbild. Kontrollera alltid datum och villkor hos butiken.</p><form><input name="q" placeholder="Artikelnummer" aria-label="Artikelnummer"><select name="currency" aria-label="Valuta"><option>SEK</option><option>EUR</option><option>NOK</option></select><button>Sök</button></form><p id="status" role="status"></p><main></main><section id="checkout-details" hidden><h2>Butiker som inte rankas</h2><ul></ul></section><script>
+body{font:16px system-ui;background:#101827;color:#eef3ff;margin:auto;max-width:900px;padding:24px}form{display:flex;flex-wrap:wrap;align-items:end;gap:12px}input,select,button{font:inherit;padding:12px;border-radius:8px}form label{display:grid;gap:5px;max-width:100%}input{min-width:0;max-width:100%;box-sizing:border-box}fieldset{flex:1 0 100%;min-width:0;box-sizing:border-box;border:1px solid #72829a;border-radius:8px;padding:12px}.scope-fields{display:flex;flex-wrap:wrap;gap:12px}.scope-fields input[name=quantity],.scope-fields input[name=postcode]{width:8em}article{background:#1e293b;padding:16px;margin:12px 0;border-radius:12px}a{color:#9ed5ff}
+</style><h1>SmartPrice AI</h1><p>Priser från en lokal ögonblicksbild. Kontrollera alltid datum och villkor hos butiken.</p>
+<form>
+  <label>Artikelnummer<input name="q" placeholder="7506" maxlength="200"></label>
+  <label>Valuta<select name="currency"><option>SEK</option><option>EUR</option><option>NOK</option></select></label>
+  <fieldset aria-describedby="scope-help"><legend>Leveransfilter (valfritt)</legend>
+    <div class="scope-fields">
+      <label>Antal delar<input name="quantity" type="number" min="1" max="9999" step="1" placeholder="2"></label>
+      <label>Postnummer<input name="postcode" inputmode="numeric" pattern="[0-9]{3} ?[0-9]{2}" maxlength="6" placeholder="455 30"></label>
+      <label>Leveranssätt<input name="delivery_method" list="delivery-options" maxlength="80" placeholder="Välj eller skriv"></label>
+    </div>
+    <p id="scope-help">Fyll i alla tre för att jämföra samma varukorg, eller lämna alla tomma.</p>
+    <datalist id="delivery-options"><option value="PostNord bemannat ombud"><option value="PostNord hemleverans"><option value="PostNord paketbox"><option value="PostNord ombud"><option value="PostNord Collect SE"></datalist>
+  </fieldset>
+  <button>Sök</button>
+</form><p id="status" role="status"></p><main></main><section id="checkout-details" hidden><h2>Butiker som inte rankas</h2><ul></ul></section><script>
 const form=document.querySelector('form'), main=document.querySelector('main'), statusEl=document.querySelector('#status');
+const scopeKeys=['quantity','postcode','delivery_method'];
+let latestSearch=0;
 
 const details=document.querySelector('#checkout-details'), reasons=details.querySelector('ul');
+const evidenceText=Object.freeze({
+  browser_checkout:'Läst i webbläsarkassan',
+  reviewed_checkout_image:'Manuellt granskad kassabild'
+});
 const reasonText=Object.freeze({
   fetch_blocked:'Butiken blockerade hämtningen.',
   fetch_failed:'Kassan kunde inte läsas.',
@@ -40,6 +60,11 @@ function showChecks(outcomes){
   }
   details.hidden=!reasons.children.length;
 }
+function money(amount, currency){
+  return new Intl.NumberFormat('sv-SE',{
+    style:'currency',currency,minimumFractionDigits:0,maximumFractionDigits:2
+  }).format(Number(amount));
+}
 function addOffer(o, preliminary){
   const a=document.createElement('article');
   a.textContent=o.product_id+' — '+(preliminary
@@ -47,8 +72,20 @@ function addOffer(o, preliminary){
       ? ' per beställningsenhet. Fysiskt antal och jämförbart totalpris är inte bekräftade.'
       : ' per enhet. Totalpris okänt.')
     : o.total+' '+o.currency+(o.quantity ? ' för '+o.quantity+' st' : ''));
-  if(o.quantity && o.shipping!=null){const shipping=document.createElement('p');shipping.textContent='Frakt: '+o.shipping+' '+o.currency+' ('+[o.delivery_method,o.postcode].filter(Boolean).join(', ')+')';a.append(shipping)}
+  if(o.quantity && o.shipping!=null){
+    const breakdown=document.createElement('p');
+    const parts=[];
+    if(o.goods_subtotal!=null)parts.push('Varor: '+money(o.goods_subtotal,o.currency));
+    parts.push('Frakt: '+money(o.shipping,o.currency));
+    if(Number(o.fees)>0)parts.push('Avgifter: '+money(o.fees,o.currency));
+    const delivery=[o.delivery_method,o.postcode].filter(Boolean).join(', ');
+    breakdown.textContent=parts.join(' · ')+(delivery?' ('+delivery+')':'');
+    a.append(breakdown);
+  }
   if(o.observed){const time=document.createElement('p');time.textContent='Observerat: '+o.observed;a.append(time)}
+  if(Object.hasOwn(evidenceText,o.evidence_origin)){
+    const source=document.createElement('p');source.textContent='Underlag: '+evidenceText[o.evidence_origin];a.append(source);
+  }
   if(o.stock==='in_stock'){const stock=document.createElement('p');stock.textContent='I lager vid observationen';a.append(stock)}
   try{
     const u=new URL(o.source_url);
@@ -60,11 +97,26 @@ function addOffer(o, preliminary){
   main.append(a);
 }
 form.addEventListener('submit',async e=>{
-  e.preventDefault();main.replaceChildren();showChecks([]);statusEl.textContent='Söker…';
+  e.preventDefault();
+  const search=++latestSearch;
+  main.replaceChildren();showChecks([]);
+  const params=new URLSearchParams(new FormData(form));
+  let scopeCount=0;
+  for(const key of scopeKeys){
+    const value=(params.get(key)||'').trim();
+    if(value){params.set(key,value);scopeCount++;}
+    else params.delete(key);
+  }
+  if(scopeCount!==0&&scopeCount!==scopeKeys.length){
+    statusEl.textContent='Fyll i antal, postnummer och leveranssätt, eller lämna alla tre tomma.';
+    return;
+  }
+  statusEl.textContent='Söker…';
   try{
-    const r=await fetch('/api/offers?'+new URLSearchParams(new FormData(form)));
+    const r=await fetch('/api/offers?'+params);
     if(!r.ok)throw Error();
     const data=await r.json();
+    if(search!==latestSearch)return;
     switch(data.checkout_status){
       case 'insufficient_verified_merchants':
         statusEl.textContent='Ingen ranking: färre än två jämförbara, granskade kassapriser.';break;
@@ -73,17 +125,30 @@ form.addEventListener('submit',async e=>{
       case 'tie':
         statusEl.textContent='Delat lägsta totalpris bland de granskade kassorna.';break;
       case 'compared':
-        statusEl.textContent=data.offers.length+' jämförbara kassapriser, lägst totalpris först.';break;
+        statusEl.textContent=data.offers.length+' jämförbara kassapriser, lägst totalpris först.';
+        if(data.checkout_price_gap!=null&&data.offers.length>=2){
+          statusEl.textContent+=' Skillnad till nästa alternativ: '+money(data.checkout_price_gap,data.offers[0].currency)+'.';
+        }
+        break;
       default:
-        statusEl.textContent=data.offers.length+' verifierade totalpriser, '+data.preliminary.length+' med okänt totalpris';
+        statusEl.textContent=scopeCount&&!data.offers.length&&!data.preliminary.length
+          ? 'Inga sparade priser matchar den här varukorgen och leveransen.'
+          : data.offers.length+' verifierade totalpriser, '+data.preliminary.length+' med okänt totalpris';
     }
     showChecks(data.checkout_outcomes);
     for(const o of data.offers)addOffer(o,false);
     for(const o of data.preliminary)addOffer(o,true);
-  }catch{statusEl.textContent='Kunde inte hämta erbjudanden'}
+  }catch{if(search===latestSearch)statusEl.textContent='Kunde inte hämta erbjudanden'}
 });
-const initialQuery=new URLSearchParams(location.search).get('q');
-if(initialQuery){form.elements.q.value=initialQuery;form.requestSubmit()}
+const initialParams=new URLSearchParams(location.search);
+const initialQuery=initialParams.get('q');
+if(initialQuery){
+  form.elements.q.value=initialQuery;
+  for(const key of scopeKeys){
+    if(initialParams.has(key))form.elements[key].value=initialParams.get(key);
+  }
+  form.requestSubmit();
+}
 </script></html>"""
 
 def application(path, *, checkout_evidence=None):

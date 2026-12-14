@@ -1,6 +1,7 @@
 """Read-only WSGI API with explicitly injected offer storage."""
 import json
 import re
+from decimal import Decimal
 from urllib.parse import parse_qs
 from src.web_results import _scope, preliminary_results, results
 
@@ -38,7 +39,12 @@ def create_app(load_offers, *, load_checkout_report=None):
                 except Exception as exc:
                     raise RuntimeError("offer storage unavailable") from exc
                 fields=("product_id","total","currency","price","shipping","stock","source_url","observed","quantity","postcode","delivery_method")
-                body={"offers":[{k:r.get(k) for k in fields} for r in rows],
+                body={"offers":[{**{k:r.get(k) for k in fields},
+                                 **({k:r[k] for k in ("goods_subtotal", "fees") if k in r}
+                                    if checkout is not None else {}),
+                                 **({"evidence_origin": r["evidence_origin"]}
+                                    if checkout is not None and r.get("evidence_origin") in
+                                    ("browser_checkout", "reviewed_checkout_image") else {})} for r in rows],
                       "preliminary":[{**{k:r.get(k) for k in fields},
                                       **({"preliminary_reason": r["preliminary_reason"]}
                                          if r.get("preliminary_reason") == "pack_quantity_unconfirmed_or_mismatch"
@@ -50,6 +56,10 @@ def create_app(load_offers, *, load_checkout_report=None):
                                   and (scope is None or _scope(case) == scope))
                     body["checkout_status"] = checkout["status"] if applicable else "no_matching_checkout"
                     body["checkout_outcomes"] = checkout["outcomes"] if applicable else []
+                    if applicable and checkout["status"] == "compared" and len(rows) >= 2:
+                        difference = Decimal(rows[1]["total"]) - Decimal(rows[0]["total"])
+                        if difference > 0:
+                            body["checkout_price_gap"] = format(difference, "f")
 
         except ValueError:
             status,body="400 Bad Request",{"error":"invalid_query"}

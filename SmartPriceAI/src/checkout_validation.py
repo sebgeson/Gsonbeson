@@ -5,6 +5,12 @@ from urllib.parse import urlsplit
 
 from src.offer_extraction import amount
 
+_EVIDENCE_ORIGINS = {
+    "isolated Edge checkout reading": "browser_checkout",
+    "browser checkout reading": "browser_checkout",
+    "manual checkout screenshot review": "reviewed_checkout_image",
+}
+
 
 def _timestamp(value):
     if not isinstance(value, str) or "T" not in value:
@@ -111,9 +117,12 @@ def report(case, observations, *, now=None, max_age=timedelta(hours=24)):
         current[host] = dict(scope, merchant=host, source_url=source,
                              observed=observed.isoformat(), price=str(unit / pack_size) if pack_size != 1 else str(unit),
                              order_quantity=order_quantity, units_per_order_item=pack_size,
-                             order_unit_price=str(unit), shipping=str(shipping),
+                             order_unit_price=str(unit), goods_subtotal=str(unit * order_quantity), shipping=str(shipping),
                              fees=str(fees), total=str(total), stock="in_stock",
                              vat_included=True, identity_match={"matched": True}, verified=True)
+        evidence = row.get("evidence")
+        if isinstance(evidence, str) and evidence in _EVIDENCE_ORIGINS:
+            current[host]["evidence_origin"] = _EVIDENCE_ORIGINS[evidence]
         outcomes.append({"merchant": host, "status": "verified_checkout"})
     unique = [r for h, r in current.items() if h not in rejected_hosts]
     rows = sorted(unique, key=lambda row: (Decimal(row["total"]), row["merchant"]))

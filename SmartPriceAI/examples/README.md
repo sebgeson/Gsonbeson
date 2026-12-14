@@ -126,3 +126,31 @@ manual correction. Output keeps these declarations under `capture_context`
 separately from each offer's review status. The flag checks the recorded
 evidence; it does not inspect a live browser or establish that a declared
 profile was really isolated. The reviewer must check that separately.
+
+The hybrid capture `s80-postnord-kassaprov-2026-12-14.json` records a browser
+checkout read and a manually reviewed checkout image. The demo labels each
+source separately when serving fresh, reviewed offers via `--checkout-evidence`.
+Unrecognized provenance is omitted, and the label never changes the ranking.
+
+### Review a shopping list without guessing combined freight
+
+`python -m src.cli review-list ARTICLE1.json ARTICLE2.json` takes the same
+reviewed checkout JSON files as the single-article demo, one file per article.
+Use the same currency, postcode and delivery method for them all. The plan
+adds the lowest verified quote for each **separate** order, with its own
+shipping even when the seller repeats. It does not claim that a combined cart
+costs the same or that unverified stores are dearer. With incomplete data it
+lists missing articles, provides only the known subtotal and exits with code
+2. No websites, Google Sheets, or local database are opened by the command.
+
+The two dated, real inputs `s80-postnord-kassaprov-2026-12-14.json` and
+`s80-postnord-r5w-2026-12-14.json` produce 124 SEK as separate orders when
+fresh. A separately measured combined Mekanika cart was 85 SEK, and the same
+four lamps as a combined Oljemagasinet cart were 107 SEK. Those are observed
+combined checkout amounts, not output of the separate-order planner. See
+`../docs/postnord-two-article-checkout.md`. This is not a fitment check.
+
+To compare those already reviewed combined carts with the separate orders, run
+`python -m examples.review_postnord_two_article`. The shortcut passes two
+explicit `--reviewed-cart` records to the same CLI and does not fetch or update
+anything. After the quotes expire, the shortcut does not recommend a seller.

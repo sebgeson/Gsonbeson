@@ -1,10 +1,13 @@
 import json
 import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from src.checkout_validation import report
 from src.web_api import create_app
 
 class WebApiTests(unittest.TestCase):
     def test_api(self):
-        app=create_app(lambda:[dict(product_id="ABC",verified=True,identity_match={"matched":True},total="10",currency="SEK",secret="hidden")])
+        app=create_app(lambda:[dict(product_id="ABC",verified=True,identity_match={"matched":True},total="10",currency="SEK",secret="hidden",evidence_origin="browser_checkout")])
         def request(path="/api/offers",query="",method="GET"):
             status=[]
             body=b"".join(app(dict(PATH_INFO=path,QUERY_STRING=query,REQUEST_METHOD=method),lambda s,h:status.append(s)))
@@ -13,9 +16,89 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(status,"200 OK")
         self.assertEqual(len(body["offers"]),1)
         self.assertNotIn("secret",body["offers"][0])
+        self.assertNotIn("evidence_origin",body["offers"][0])
+        self.assertNotIn("goods_subtotal",body["offers"][0])
+        self.assertNotIn("checkout_price_gap",body)
         self.assertEqual(request(query="currency=bad")[0],"400 Bad Request")
         self.assertEqual(request(method="POST")[0],"405 Method Not Allowed")
         self.assertEqual(request(path="/missing")[0],"404 Not Found")
+
+    def test_reviewed_evidence_labels_are_scoped_and_do_not_affect_ranking(self):
+        path = Path(__file__).resolve().parents[1] / "examples/s80-postnord-kassaprov-2026-12-14.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        clock = datetime(2026, 12, 14, 1, 29, tzinfo=timezone.utc)
+        def request(query, rows=None, now=clock):
+            app = create_app(lambda: [], load_checkout_report=lambda: report(
+                data["case"], data["observations"] if rows is None else rows, now=now))
+            return json.loads(b"".join(app(
+                {"PATH_INFO": "/api/offers", "REQUEST_METHOD": "GET", "QUERY_STRING": query},
+                lambda status, _headers: self.assertEqual(status, "200 OK"),
+            )))
+        offers = request("q=7506")["offers"]
+        self.assertEqual([(o["total"], o["evidence_origin"]) for o in offers],
+                         [("63.00", "browser_checkout"), ("88.00", "reviewed_checkout_image")])
+        self.assertEqual(request("q=wrong")["offers"], [])
+        self.assertEqual(request("q=7506", now=clock.replace(day=16))["offers"], [])
+        for invalid in ("<script>arbitrary input</script>", {"browser_checkout": True}, None):
+            with self.subTest(evidence=invalid):
+                rows = [dict(o, evidence=invalid) for o in data["observations"]]
+                result = request("q=7506", rows=rows)["offers"]
+                self.assertEqual([o["total"] for o in result], ["63.00", "88.00"])
+                self.assertTrue(all("evidence_origin" not in o for o in result))
+
+    def test_checkout_breakdown_and_gap_use_verified_basket_totals(self):
+        path = Path(__file__).resolve().parents[1] / "examples/s80-postnord-kassaprov-2026-12-14.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        clock = datetime(2026, 12, 14, 1, 29, tzinfo=timezone.utc)
+        def request(rows=None, query="q=7506", now=clock):
+            app = create_app(lambda: [], load_checkout_report=lambda: report(
+                data["case"], data["observations"] if rows is None else rows, now=now))
+            return json.loads(b"".join(app(
+                {"PATH_INFO": "/api/offers", "REQUEST_METHOD": "GET", "QUERY_STRING": query},
+                lambda status, _headers: self.assertEqual(status, "200 OK"),
+            )))
+        first, second = data["observations"]
+        response = request()
+        self.assertEqual(response["checkout_price_gap"], "25.00")
+        self.assertEqual([(r["goods_subtotal"], r["shipping"], r["fees"]) for r in response["offers"]],
+                         [("24.00", "39.00", "0.00"), ("19.00", "69.00", "0.00")])
+        cents = request([first, dict(second, fees="0.05", total="88.05")])
+        self.assertEqual(cents["checkout_price_gap"], "25.05")
+        tie = request([first, dict(second, shipping="44.00", total="63.00")])
+        self.assertEqual(tie["checkout_status"], "tie")
+        for unavailable in (tie, request([first]), request(query="q=wrong"),
+                            request(query="q=7506&quantity=2&postcode=45000&delivery_method=PostNord+bemannat+ombud"),
+                            request(now=clock.replace(day=16))):
+            self.assertNotIn("checkout_price_gap", unavailable)
+
+    def test_delivery_filter_fields_match_demo_api(self):
+        from examples.web_demo import HTML
+
+        for field in ("quantity", "postcode", "delivery_method"):
+            self.assertIn(f'name="{field}"', HTML)
+        path = Path(__file__).resolve().parents[1] / "examples/s80-postnord-kassaprov-2026-12-14.json"
+        fixture = json.loads(path.read_text(encoding="utf-8"))
+        clock = datetime(2026, 12, 14, 1, 29, tzinfo=timezone.utc)
+        app = create_app(lambda: [], load_checkout_report=lambda: report(
+            fixture["case"], fixture["observations"], now=clock))
+        def request(qs):
+            status = []
+            response = app({"PATH_INFO": "/api/offers", "REQUEST_METHOD": "GET", "QUERY_STRING": qs},
+                           lambda s, h: status.append(s))
+            return status[0], json.loads(b"".join(response))
+        scope = "q=7506&quantity=2&postcode=455+30&delivery_method=PostNord+bemannat+ombud"
+        status, body = request(scope)
+        self.assertEqual(status, "200 OK")
+        self.assertEqual([o["total"] for o in body["offers"]], ["63.00", "88.00"])
+        for variant in (scope.replace("quantity=2", "quantity=1"),
+                        scope.replace("455+30", "45000"),
+                        scope.replace("bemannat+ombud", "hemleverans")):
+            with self.subTest(qs=variant):
+                status, body = request(variant)
+                self.assertEqual(status, "200 OK")
+                self.assertEqual(body["checkout_status"], "no_matching_checkout")
+                self.assertEqual(body["offers"], [])
+        self.assertEqual(request("q=7506&postcode=45530")[0], "400 Bad Request")
 
     def test_s80_unknown_total_stays_out_of_ranked_offers(self):
         from pathlib import Path
