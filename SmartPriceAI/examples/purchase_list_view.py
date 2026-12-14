@@ -9,6 +9,7 @@ from examples.guided_checkout_review import read_manual
 from examples.manual_basket import basket_cases, normalize_basket, search_links, shops_for
 from examples.import_postnord_two_cart_capture import capture_report, read_capture
 from src.combined_checkout import compare_checkout_options
+from examples.quote_test_view import application as quote_test_application
 
 HTML = """<!doctype html>
 <html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -34,7 +35,8 @@ a{color:#abd2ff;overflow-wrap:anywhere}
 </style>
 <body>
 <header><p class="eyebrow">SMARTPRICE AI · PRIVAT ALFA</p><h1>Inköpslista och samfrakt</h1>
-<p class="muted">Granskade kassapriser. Vyn hämtar inte nya priser och lägger inga beställningar.</p></header>
+<p class="muted">Granskade kassapriser. Vyn hämtar inte nya priser och lägger inga beställningar.</p>
+<a href="/offertprov">Visa offertprov (lokalt test)</a></header>
 <main>
 <section class="summary" aria-label="Sammanfattning"><h2 id="status" role="status">Läser kassaunderlagen…</h2>
 <p id="scope" class="muted"></p><p id="freshness" class="muted" hidden></p><p id="saving" hidden></p>
@@ -239,8 +241,12 @@ def application(evidence, *, reviewed_capture=None, manual_captures=(), basket_f
     if len(manual_files) > 2:
         raise ValueError("Expected at most two manually reviewed files")
 
+    quote_test = quote_test_application()
+
     def app(env, start_response):
         path = env.get("PATH_INFO")
+        if path in ("/offertprov", "/api/offertprov"):
+            return quote_test(env, start_response)
         if env.get("REQUEST_METHOD") != "GET":
             status, body = "405 Method Not Allowed", {"error": "method_not_allowed"}
         elif path == "/":

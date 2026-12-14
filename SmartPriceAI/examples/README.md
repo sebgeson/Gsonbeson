@@ -229,3 +229,16 @@ gästkorgens isolering, anslutningens identitet och den oberoende referensen
 verifieras utanför testet. Etiketter i JSON eller en grön testrad är inte
 ett bevis på de sakerna. Bekräfta autentisering, fraktsätt och eventuella
 avgifter med den aktuella butiken innan en adapter skrivs.
+
+#### Visa offertprovet i SmartPrice
+
+Välj **Visa offertprov (lokalt test)** i jämförelsevyn. Den separata sidan
+visar samtliga senast körda fiktiva fall, grupperade efter vad som testas,
+inklusive vad som avvisades som väntat. **Kör om offertprovet** kör samma
+nätverksfria kontroll på nytt. **Visa rapport som JSON** hämtar provets
+maskinläsbara resultat via det lokala gränssnittet.
+
+Utan inköpslista kan vyn startas med `Visa-Offertprov.cmd` i Windows eller
+`python -B -m examples.open_private_alpha --offertprov`. Lägg till
+`--no-browser` för testkörning utan att starta en webbläsare. Rapporten
+ändrar inte listan, kontaktar ingen butik och påverkar inte rankningen.
