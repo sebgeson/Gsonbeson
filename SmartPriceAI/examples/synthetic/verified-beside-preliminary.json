@@ -1,0 +1,56 @@
+[
+  {
+    "product_id": "DEMO-F100",
+    "identity_match": {
+      "matched": true
+    },
+    "verified": true,
+    "currency": "SEK",
+    "price": "92",
+    "shipping": "47",
+    "total": "231",
+    "stock": "in_stock",
+    "vat_included": true,
+    "observed": "2031-12-13",
+    "source_url": "https://butik-a.invalid/demo-produkt/DEMO-F100",
+    "quantity": 2,
+    "postcode": "12345",
+    "delivery_method": "PostNord ombud"
+  },
+  {
+    "product_id": "DEMO-F100",
+    "identity_match": {
+      "matched": true
+    },
+    "verified": false,
+    "currency": "SEK",
+    "price": "83",
+    "shipping": null,
+    "total": null,
+    "stock": "in_stock",
+    "vat_included": true,
+    "observed": "2031-12-13",
+    "source_url": "https://butik-b.invalid/demo-produkt/DEMO-F100",
+    "quantity": 2,
+    "postcode": "12345",
+    "delivery_method": "PostNord ombud"
+  },
+  {
+    "product_id": "DEMO-F100",
+    "identity_match": {
+      "matched": true
+    },
+    "verified": false,
+    "currency": "SEK",
+    "price": "80.29",
+    "shipping": null,
+    "total": null,
+    "stock": "in_stock",
+    "vat_included": true,
+    "observed": "2031-12-13",
+    "source_url": "https://butik-c.invalid/demo-produkt/DEMO-F100",
+    "quantity": 2,
+    "postcode": "12345",
+    "delivery_method": "PostNord ombud"
+  }
+]

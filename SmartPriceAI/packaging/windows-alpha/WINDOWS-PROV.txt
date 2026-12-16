@@ -1,0 +1,32 @@
+SMARTPRICE AI · PRIVAT WINDOWS-PROV
+
+1. Packa upp hela provpaketet till en ny mapp på din Windows-dator.
+   Låt den inre SmartPrice-Alfatest-ZIP-filen ligga kvar bredvid startfilen.
+2. Dubbelklicka KOR-WINDOWS-PROV.cmd. Python 3.10+ behöver redan finnas.
+   Inget installeras. Om Windows stoppar startfilen, ändra inte skyddet.
+   Du kan i stället öppna PowerShell i den uppackade mappen och köra
+   py -3 -B .\run_windows_alpha_kit.py
+   eller python -B .\run_windows_alpha_kit.py om du inte har py.
+3. Läs SmartPrice-prov-*.txt som skapas bredvid startfilen. Skicka gärna
+   den textfilen i chatten. Om Python saknas skapas ingen rapport; då
+   står det i kommandofönstret. Ett nytt prov skriver inte över ett gammalt.
+
+Vad provet kontrollerar
+- ZIP-filens SHA-256 och manifest, samt att de tre startfilerna fungerar.
+- Fiktiva totaler 240 och 250 kr inklusive frakt; efter utgång kvarstår
+  bara 250 kr. Alla 30 offertprov ska vara godkända.
+- En separat kopia av användarens lagringsmiljö: spara, starta om,
+  återöppna oförändrat och verifiera att en ny lista inte ändrar den gamla.
+- Vad startfilerna gör utan tillgänglig Python.
+
+Det automatiska testet använder en tillfällig mapp som rensas efteråt.
+Det rör inte dina ordinarie listor eller kassor och skickar inga köp,
+Google Sheets-rader, API-anrop eller uppgifter till en butik.
+Beloppen är fiktiva och får inte användas för inköp.
+
+VALFRI MANUELL KONTROLL I WEBBLÄSARE
+Efter det automatiska provet: packa upp den inre ZIP-filen separat och
+kör Starta-Alfatest.cmd. Kontrollera att sidan öppnas och att länken
+Utgången testkassa bara lämnar alternativet på 250 kr. Stäng med Ctrl+C.
+Den manuella kontrollen använder inte din ordinarie inköpslista heller.
+Provpaketet kör inte automatiskt i ett nyregistrerat Windows-konto.

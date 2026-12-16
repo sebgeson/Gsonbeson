@@ -1,0 +1,12 @@
+{
+  "test_only": true,
+  "postcode": "12345",
+  "items": [
+    {"sku": "DEMO-A17", "brand": "Provmarke", "quantity": 2},
+    {"sku": "DEMO-B42", "brand": "Provmarke", "quantity": 3}
+  ],
+  "carts": [
+    {"slot": "1", "merchant": "mekanika.se", "goods": "190", "shipping": "50", "fees": "0", "total": "240"},
+    {"slot": "2", "merchant": "oljemagasinet.se", "goods": "175", "shipping": "65", "fees": "10", "total": "250"}
+  ]
+}

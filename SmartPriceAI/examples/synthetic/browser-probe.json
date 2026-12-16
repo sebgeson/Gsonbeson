@@ -1,0 +1,40 @@
+{
+  "capture_method": "synthetic_fixture",
+  "start": "2031-12-13T22:42:29.577Z",
+  "browser_profile_isolation_verified": false,
+  "started_from_empty_test_carts": true,
+  "manual_corrections_during_run": 0,
+  "results": [
+    {
+      "merchant": "mekanika.se",
+      "sku": "GL-7506",
+      "physical": 2,
+      "orderQuantity": 2,
+      "postcode": "12345",
+      "delivery": "PostNord Service Point",
+      "currency": "SEK",
+      "vat_included": true,
+      "stock": "in_stock",
+      "goods": 62,
+      "shipping": 45,
+      "total": 107,
+      "observed": "2031-12-13T22:42:32.387Z"
+    },
+    {
+      "merchant": "oljemagasinet.se",
+      "sku": "OSR-750602B",
+      "physical": 2,
+      "orderQuantity": 1,
+      "postcode": "12345",
+      "delivery": "PostNord Service Point",
+      "currency": "SEK",
+      "vat_included": true,
+      "stock": "in_stock",
+      "goods": 54,
+      "shipping": 80,
+      "total": 134,
+      "observed": "2031-12-13T22:42:33.272Z",
+      "point": "Fiktivt provombud"
+    }
+  ]
+}

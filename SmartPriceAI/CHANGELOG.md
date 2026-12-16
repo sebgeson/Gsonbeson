@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0a1 – private guided candidate
+- Added a Windows start file for the real, guided shopping workflow. Named lists and manually reviewed carts now survive restarts in a separate per-user folder.
+- The guided package does not call TinySearch, merchant checkout APIs, or Sheets. Search links require a user click; no orders are placed.
+- Kept the fictional demo in disposable storage. Historical captures are not shipped in the ZIP.
+- Package checks now cover exact ZIP hashes, empty-profile startup, two reviewed checkout totals, restart without writes, and isolation when creating a second list.
+
 ## 0.2.0-dev
 - Imported Skill v0.1.2 from Notion.
 - Initial total-cost engine and regression test source.

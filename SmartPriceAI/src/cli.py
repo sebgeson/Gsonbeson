@@ -47,6 +47,12 @@ def parser():
     doctor = sub.add_parser("doctor")
     doctor.add_argument("--sheets", choices=["domestic", "international", "provider"],
                         help="authenticate and check the selected Google Sheets header")
+    purchase = sub.add_parser("review-list", help="compare saved separate orders and explicitly reviewed carts")
+    purchase.add_argument("evidence", nargs="+", type=Path, help="one previously reviewed JSON file per article")
+    purchase.add_argument("--reviewed-cart", action="append", nargs=10,
+                          metavar=("URL", "TIME", "POSTCODE", "DELIVERY", "CURRENCY",
+                                   "ITEMS", "GOODS", "SHIPPING", "FEES", "TOTAL"),
+                          help="add an explicitly reviewed complete cart, e.g. ITEMS=7506=2,5007=2")
     return p
 
 def encode(v):
@@ -102,7 +108,27 @@ def main(argv=None):
             from src.anchor_registry import main as registry_main
             registry_main([args.action] + (["--db", args.db] if args.db else []))
             return 0
-        if args.command=="provider-sync":
+        if args.command=="review-list":
+            from src.purchase_plan import plan_checkout_list
+            if len(args.evidence) > 50:
+                raise ValueError("Too many checkout evidence files")
+            documents = []
+            for path in args.evidence:
+                if not path.is_file():
+                    raise ValueError("Expected a checkout evidence file")
+                with path.open("rb") as f:
+                    data = f.read(1_048_577)
+                if len(data) > 1_048_576:
+                    raise ValueError("Checkout evidence file is too large")
+                documents.append(json.loads(data))
+            if args.reviewed_cart:
+                from src.combined_checkout import ReviewedCart, compare_checkout_options
+                result = compare_checkout_options(documents, [ReviewedCart(*row) for row in args.reviewed_cart])
+                return_code = 0 if result["options"] else 2
+            else:
+                result = plan_checkout_list(documents)
+                return_code = 0 if result["status"] == "complete" else 2
+        elif args.command=="provider-sync":
             from src.provider_sync import ProviderSheets, sync
             path=Path(args.db).expanduser() if args.db else Path.home()/".smartprice"/"history.db"
             if not path.is_file():
@@ -173,7 +199,7 @@ def main(argv=None):
                     result={**data,"ranking":rank([normalize(r,args.product_id) for r in data["rows"] if r.get("delivery_method")==args.delivery],args.product_id)}
         print(json.dumps(result,default=encode,ensure_ascii=True))
         return return_code
-    except (APIError,ValueError,OSError,sqlite3.Error,RuntimeError,KeyError,TypeError) as exc:
+    except (APIError,ValueError,OSError,sqlite3.Error,RuntimeError,KeyError,TypeError,ArithmeticError) as exc:
         print("SmartPrice failed: "+type(exc).__name__,file=sys.stderr)
         return 1
 

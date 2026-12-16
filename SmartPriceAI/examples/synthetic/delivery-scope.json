@@ -1,0 +1,38 @@
+[
+  {
+    "product_id": "DEMO-R200",
+    "identity_match": {
+      "matched": true
+    },
+    "verified": true,
+    "currency": "SEK",
+    "price": "73",
+    "shipping": "82",
+    "total": "155",
+    "stock": "in_stock",
+    "vat_included": true,
+    "observed": "2031-12-13",
+    "source_url": "https://butik-a.invalid/demo-produkt/DEMO-R200",
+    "quantity": 1,
+    "postcode": "12345",
+    "delivery_method": "PostNord paketbox"
+  },
+  {
+    "product_id": "DEMO-R200",
+    "identity_match": {
+      "matched": true
+    },
+    "verified": false,
+    "currency": "SEK",
+    "price": "88",
+    "shipping": null,
+    "total": null,
+    "stock": "in_stock",
+    "vat_included": true,
+    "observed": "2031-12-13",
+    "source_url": "https://butik-b.invalid/demo-produkt/DEMO-R200",
+    "quantity": 1,
+    "postcode": "12345",
+    "delivery_method": "PostNord paketbox"
+  }
+]
