@@ -8,7 +8,8 @@ JÄMFÖR DIN EGEN INKÖPSLISTA
    och antal. Använd söklänkarna om du vill hitta produkterna själv.
 3. Läs sedan beloppen i varje butikskassa, utan att genomföra ett köp.
    Mata in det du faktiskt såg. Bekräfta att varorna går att köpa i
-   rätt antal och att kassan inte är spärrad. Vid nej sparas ingen offert.
+   rätt antal och att kassan inte är spärrad. Vid nej sparas beskedet,
+   och priset rankas inte. Är det senaste beskedet döljs även tidigare pris.
    Ange inte namn, adress eller kontouppgifter.
 4. Välj Visa jämförelse. Bara kompletta, aktuella och jämförbara kassor
    rankas. PostNord hemleverans och bemannat ombud jämförs inte med varandra.

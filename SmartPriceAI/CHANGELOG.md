@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0a1 – PR review follow-up
+- A blocked checkout is recorded as unavailable and suppresses earlier prices for that merchant without deleting history.
+- The standalone public catalog estimate requires an explicit snapshot; help points to the synthetic example.
+
 ## 0.4.0a1 – checkout correction follow-up
 - Confirmed corrections replace conflicting or unreadable local records in comparisons; the original files remain available for audit.
 - A manual quote requires explicit confirmation that the requested goods can be bought and checkout can proceed. Old rows without confirmation must be reviewed again.

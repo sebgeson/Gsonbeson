@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import json
+import subprocess
+import sys
 import unittest
 
 from examples.import_postnord_two_cart_capture import read_capture
@@ -54,3 +56,17 @@ class PublicCatalogBudgetTests(unittest.TestCase):
         self.data["merchants"]["oljemagasinet.se"]["shipping"]["service"] = "PostNord hemleverans"
         with self.assertRaises(ValueError):
             estimate(self.data, now=self.now)
+
+    def test_cli_requires_explicit_file_and_points_to_fictional_example(self):
+        command = [sys.executable, "-B", "-m", "examples.public_catalog_budget"]
+        root = Path(__file__).resolve().parents[1]
+        missing = subprocess.run(command, cwd=root, capture_output=True, timeout=10)
+        self.assertEqual(missing.returncode, 2)
+        self.assertIn(b"snapshot", missing.stderr)
+        help_text = subprocess.run(command + ["--help"], cwd=root, capture_output=True,
+                                   timeout=10, check=True).stdout
+        example = "examples/synthetic/public-catalog-budget.json"
+        self.assertIn(example.encode(), b"".join(help_text.split()))
+        result = subprocess.run(command + [example, "--json"], cwd=root, capture_output=True, timeout=10)
+        self.assertIn(result.returncode, (0, 2))
+        self.assertFalse(json.loads(result.stdout)["rankable"])

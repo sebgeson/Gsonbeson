@@ -96,8 +96,8 @@ def estimate(snapshot, *, now=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("snapshot", nargs="?", type=Path,
-                        default=Path(__file__).with_name("public-lamp-budget-2026-12-14.json"))
+    parser.add_argument("snapshot", type=Path, help="local catalog JSON; fictional example: "
+                        "examples/synthetic/public-catalog-budget.json")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     try:

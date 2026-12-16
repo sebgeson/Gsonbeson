@@ -65,15 +65,19 @@ class Session:
                     record, replaces = stored, ()
                 if record.get("merchant") != merchant:
                     raise ValueError("merchant mismatch")
-                cart = read_manual(record, basket=basket, require_available=True)
-                entries[file.name] = (datetime.fromisoformat(cart.observed), cart, replaces)
+                cart = read_manual(record, basket=basket, require_available=True, allow_unavailable=True)
+                available = record["checkout_available"]
+                if not available and replaces:
+                    raise ValueError("an unavailable checkout cannot replace saved history")
+                entries[file.name] = (datetime.fromisoformat(cart.observed), cart, replaces, available)
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
                 invalid.add(file.name)
         retired = {
-            previous for timestamp, _, replaces in entries.values() for previous in replaces
+            previous for timestamp, _, replaces, _ in entries.values() for previous in replaces
             if previous in invalid or (previous in entries and entries[previous][0] == timestamp)
         }
-        active = {name: (t, cart) for name, (t, cart, _) in entries.items() if name not in retired}
+        active = {name: (t, cart, available) for name, (t, cart, _, available) in entries.items()
+                  if name not in retired}
         if entries and not active:
             # Corrupt/cyclic history cannot turn an old quote into a verified replacement.
             return {}, set(entries) | invalid, count
@@ -86,13 +90,32 @@ class Session:
         if count >= 200:
             raise ValueError("För många sparade kassor för butiken. Skapa en separat lista innan du sparar fler.")
         stamp = datetime.fromisoformat(quote.observed)
-        same_time = {name: cart for name, (t, cart) in active.items() if t == stamp}
-        conflict = any(previous != quote for previous in same_time.values())
+        same_time = {name: (cart, available) for name, (t, cart, available) in active.items()
+                     if t == stamp}
+        conflict = any(not available or previous != quote for previous, available in same_time.values())
         targets = tuple(sorted(invalid | (set(same_time) if conflict else set())))
         if targets != tuple(confirmed_targets):
             raise ReviewNeedsConfirmation(targets)
         if not targets and same_time:
             return  # Reconfirming an identical quote is not a second transaction.
+        self._append_review(merchant, record, targets)
+
+    def record_unavailable(self, record, basket):
+        if not isinstance(record, dict) or record.get("checkout_available") is not False:
+            raise ValueError("Ett uttryckligt nej krävs för att markera kassan som ej köpbar.")
+        quote = read_manual(record, basket=basket, require_available=True, allow_unavailable=True)
+        merchant = urlsplit(quote.source_url).hostname.removeprefix("www.")
+        active, _, count = self._active_reviews(basket, merchant)
+        stamp = datetime.fromisoformat(quote.observed)
+        if any(t == stamp and not available for t, _, available in active.values()):
+            return
+        if count >= 200:
+            raise ValueError("För många sparade kassor för butiken. Skapa en separat lista innan du sparar fler.")
+        # Negative observations never remove existing evidence. At an equal
+        # timestamp they take precedence until explicitly superseded.
+        self._append_review(merchant, record, ())
+
+    def _append_review(self, merchant, record, targets):
         name = f"review-{merchant}-{token_hex(8)}.json"
         save_new(self.path / name, {"format": 1, "review": record, "replaces": list(targets)})
 
@@ -105,10 +128,12 @@ class Session:
             elif invalid:
                 reasons[merchant] = "invalid_manual_capture"
             elif active:
-                latest = max(t for t, _ in active.values())
-                matching = {c for timestamp, c in active.values() if timestamp == latest}
-                if len(matching) == 1:
-                    carts.extend(matching)
+                latest = max(t for t, _, _ in active.values())
+                matching = [(c, available) for timestamp, c, available in active.values() if timestamp == latest]
+                if any(not available for _, available in matching):
+                    reasons[merchant] = "checkout_not_purchasable"
+                elif len(quotes := {c for c, _ in matching}) == 1:
+                    carts.extend(quotes)
                 else:
                     reasons[merchant] = "conflicting_manual_captures"
             else:
@@ -177,7 +202,11 @@ def run(session, ask=input, say=print, *, serve=_serve, no_browser=False, get_se
                 say(f"{row['merchant']} · {row['brand']} {row['article']}: {row['url']}")
         elif option == "2":
             try:
-                record = collect(ask, basket=basket)
+                record = collect(ask, basket=basket, allow_unavailable=True)
+                if record["checkout_available"] is False:
+                    session.record_unavailable(record, basket)
+                    say("Kassan gick inte att bekräfta som köpbar. Beskedet sparades, men inget pris från den observationen rankas.")
+                    continue
                 try:
                     session.save_review(record, basket)
                 except ReviewNeedsConfirmation as exc:

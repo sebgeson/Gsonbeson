@@ -207,14 +207,41 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(len(second.exception.targets), 2)
         self.assertEqual(set(self.session.path.glob("*.json")), before)
 
-    def test_blocked_checkout_cannot_be_saved_even_if_all_amounts_match(self):
+    def test_blocked_checkout_hides_same_minute_price_across_restart(self):
         self.session.start(self.basket)
+        self.session.save_review(self.capture("mekanika.se", goods=150), self.basket)
         self.session.save_review(self.capture("oljemagasinet.se"), self.basket)
-        before = set(self.session.path.glob("*.json"))
-        output = self._enter_review(*self._repair_answers(50, available="nej"), "0")
-        self.assertTrue(any("inte att bekräfta som köpbar" in line for line in output))
-        self.assertEqual(set(self.session.path.glob("*.json")), before)
+        before = {p: p.read_bytes() for p in self.session.path.glob("*.json")}
+        output = self._enter_review(*self._repair_answers(150, available="nej"), "0")
+        self.assertTrue(any("Beskedet sparades" in line for line in output))
+        self.session = Session(self.session.path)
+        result = self.serve()[1]
+        self.assertEqual([o["total"] for o in result["options"]], ["240.00"])
+        self.assertEqual(result["capture_coverage"]["merchants"][0]["status"], "checkout_not_purchasable")
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+
+        # A same-minute positive review must explicitly supersede the block.
+        declined = self._enter_review(*self._repair_answers(155), "nej", "0")
+        self.assertTrue(any("lämnades oförändrat" in line for line in declined))
         self.assertEqual([o["total"] for o in self.serve()[1]["options"]], ["240.00"])
+        self._enter_review(*self._repair_answers(155), "ja", "0")
+        self.assertEqual([o["total"] for o in self.serve()[1]["options"]], ["205.00", "240.00"])
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+
+    def test_only_latest_status_applies_and_ambiguous_answer_does_not_change_history(self):
+        self.session.start(self.basket)
+        self.session.save_review(self.capture("mekanika.se", minute=-2), self.basket)
+        self.session.record_unavailable(
+            dict(self.capture("mekanika.se", minute=-1), checkout_available=False), self.basket)
+        self.assertEqual(self.serve()[1]["options"], [])
+        self.session.save_review(self.capture("mekanika.se"), self.basket)
+        self.assertEqual([o["total"] for o in self.serve()[1]["options"]], ["240.00"])
+        before = {p: p.read_bytes() for p in self.session.path.glob("*.json")}
+        self._enter_review(*self._repair_answers(50, available=""), "0")
+        self.assertEqual({p: p.read_bytes() for p in self.session.path.glob("*.json")}, before)
+
+    def test_blocked_or_ambiguous_availability_cannot_be_saved_as_quote(self):
+        self.session.start(self.basket)
         for value in (None, False, "ja", 1):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, "köpa"):
                 self.session.save_review(dict(self.capture("mekanika.se"), checkout_available=value),

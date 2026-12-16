@@ -171,6 +171,7 @@ function display(data){
     const labels={
       verified:'verifierad samfrakt', stale_or_future:'ingen aktuell observation',
       capture_missing:'sparad kassa saknas', checkout_unavailable:'kassan gick inte att läsa',
+      checkout_not_purchasable:'senaste kassan är inte bekräftad som köpbar',
       invalid_manual_capture:'ogiltigt eller obekräftat underlag; granska och spara kassan på nytt',
       conflicting_manual_captures:'motstridiga underlag för samma tid',
       too_many_saved_reviews:'för många sparade kassor i sessionen',

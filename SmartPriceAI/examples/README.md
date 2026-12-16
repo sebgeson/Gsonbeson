@@ -23,6 +23,9 @@ regressioner för bland annat saknad frakt, okänd packstorlek och utgångna pri
 Legacy-import för PostNord tar bara uttryckligen valt scope och redan granskad
 evidens; de äldre kassafångsterna ingår inte i denna gren. Äldre publika produkt-
 och fraktexempel som redan låg i main är varken kassafångster eller aktuella priser.
+Katalogexemplet kräver en uttryckligt vald fil. Prova
+`python -B -m examples.public_catalog_budget examples/synthetic/public-catalog-budget.json`.
+Den fiktiva ögonblicksbilden visar inga priser utanför sin giltighetstid.
 
 ## Bygg ett paket
 

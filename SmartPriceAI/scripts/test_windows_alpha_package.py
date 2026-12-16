@@ -117,11 +117,26 @@ def run_guided(argv, cwd, env, storage):
     def review(slot, goods, shipping, fees, total, available):
         return ("2", slot, stamp, "12345", "2", "3", "ja", "ja",
                 goods, shipping, fees, total, "ja", available)
-    changes = review("1", "140", "50", "0", "190", "nej")
-    changes += review("1", "192", "50", "0", "242", "ja") + ("ja", "0")
+    blocked = run(argv, cwd, env, "\n".join(review("1", "140", "50", "0", "190", "nej") + ("0",)) + "\n")
+    require(blocked.returncode == 0 and "Beskedet sparades" in blocked.stdout
+            and "Kassa sparad" not in blocked.stdout,
+            f"Guided block was not saved as a status: {blocked.stdout} {blocked.stderr}")
+    blocked_probe = """import sys
+from pathlib import Path
+from unittest.mock import patch
+from alfaprov import payload, workflow
+with patch('socket.socket', side_effect=AssertionError('unexpected network')):
+    result = payload(workflow.Session(Path(sys.argv[1])).app())
+    assert result['status'] == 'only_complete_option'
+    assert [row['total'] for row in result['options']] == ['250.00']
+    assert result['capture_coverage']['merchants'][0]['status'] == 'checkout_not_purchasable'
+"""
+    probe_cwd = cwd / "SmartPriceAI" if (cwd / "SmartPriceAI").is_dir() else cwd
+    hidden = run([sys.executable, "-B", "-c", blocked_probe, str(files[0].parent)], probe_cwd, env)
+    require(hidden.returncode == 0, f"Blocked merchant still ranked after restart: {hidden.stderr}")
+    changes = review("1", "192", "50", "0", "242", "ja") + ("ja", "0")
     fixed = run(argv, cwd, env, "\n".join(changes) + "\n")
     require(fixed.returncode == 0 and fixed.stdout.count("Kassa sparad") == 1
-            and "inte att bekräfta som köpbar" in fixed.stdout
             and "finns kvar i historiken" in fixed.stdout,
             f"Guided correction or buyability failed: {fixed.stdout} {fixed.stderr}")
     damaged = files[0].parent / "review-oljemagasinet.se-damaged.json"
@@ -207,7 +222,7 @@ def main():
             env = dict(os.environ, HOME=str(state), PYTHONPATH="", PYTHONNOUSERSITE="1", PYTHONUTF8="1")
             guided = [sys.executable, "-B", "-m", "alfaprov", "--guided", "--no-browser", "--session", "linux-prov"]
             run_guided(guided, unpacked / "SmartPriceAI", env, state / ".smartprice-privat-alpha")
-            print("Guided list: correction and recovery survived restart; blocked checkout was rejected.")
+            print("Guided list: correction and recovery survived restart; blocked merchant stayed out of ranking after restart.")
             print(f"PORTABLE_ZIP_VERIFIED_SHA256={digest}")
 
 
