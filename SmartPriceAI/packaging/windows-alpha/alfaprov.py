@@ -52,7 +52,7 @@ def setup(directory, data, now):
         end = [cart["goods"], cart["shipping"] if freight is None else freight, cart["fees"], cart["total"]]
         if qty != "2" or postal != postcode or freight == "":
             return start + end
-        return start + end + ["ja"]
+        return start + end + ["ja", "ja"]
     # Reuse the production prompts, parser, and session store.
     values += ["1"]
     values += review(carts[0], qty="9")
@@ -90,7 +90,8 @@ def check(data, app, session, clock):
         fields = {k: v for k, v in cart.items() if k != "slot"}
         observed = clock - (timedelta(days=2) if i == 0 else timedelta(minutes=1))
         stale.save_review(dict(fields, observed=observed.isoformat(timespec="seconds"), postcode=basket["postcode"],
-                               items=basket["items"], delivery=SERVICE, currency="SEK", vat_included=True),
+                               items=basket["items"], delivery=SERVICE, currency="SEK", vat_included=True,
+                               checkout_available=True),
                           basket)
     stale_app = stale.app(clock=lambda: clock)
     bad = payload(stale_app)

@@ -24,7 +24,7 @@ class CustomBasketTests(unittest.TestCase):
     def capture(self, name, shop="1", total="345"):
         goods = str(int(total) - 45)
         answers = iter([shop, "2026-12-14T02:43Z", "123 45", "3", "1", "4", "ja", "ja",
-                        goods, "45", "0", total, "ja"])
+                        goods, "45", "0", total, "ja", "ja"])
         path = self.base / name
         save_new(path, collect(lambda _:next(answers), now=self.now, basket=self.basket))
         return path

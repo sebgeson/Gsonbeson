@@ -171,7 +171,7 @@ function display(data){
     const labels={
       verified:'verifierad samfrakt', stale_or_future:'ingen aktuell observation',
       capture_missing:'sparad kassa saknas', checkout_unavailable:'kassan gick inte att läsa',
-      invalid_manual_capture:'ogiltigt sparat underlag för butiken',
+      invalid_manual_capture:'ogiltigt eller obekräftat underlag; granska och spara kassan på nytt',
       conflicting_manual_captures:'motstridiga underlag för samma tid',
       too_many_saved_reviews:'för många sparade kassor i sessionen',
       access_blocked:'automatisk åtkomst blockerades', empty_cart:'den hämtade kassan var tom',
@@ -259,7 +259,9 @@ def application(evidence, *, reviewed_capture=None, manual_captures=(), basket_f
                     _load_json(reviewed_capture), allow_partial=True, expected_postcode=legacy_postcode)
                 basket = normalize_basket(_load_json(basket_file)) if basket_file is not None else None
                 if read_session_reviews is None:
-                    manual = [read_manual(_load_json(p), basket=basket, legacy_postcode=legacy_postcode) for p in manual_files]
+                    manual = [read_manual(_load_json(p), basket=basket,
+                                          legacy_postcode=legacy_postcode, require_available=True)
+                              for p in manual_files]
                 else:
                     manual, failures = read_session_reviews(basket)
                 if len({c.source_url for c in manual}) != len(manual):

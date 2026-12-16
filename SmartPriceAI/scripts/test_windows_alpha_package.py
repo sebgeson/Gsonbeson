@@ -87,8 +87,8 @@ def run_guided(argv, cwd, env, storage):
     stamp = datetime.now(timezone.utc).isoformat(timespec="minutes")
     answers = ("1", "12345", "2", "DEMO-A17", "Provmarke", "2",
                "DEMO-B42", "Provmarke", "3", "4", "1",
-               "2", "1", stamp, "12345", "2", "3", "ja", "ja", "190", "50", "0", "240", "ja",
-               "2", "2", stamp, "12345", "2", "3", "ja", "ja", "175", "65", "10", "250", "ja", "0")
+               "2", "1", stamp, "12345", "2", "3", "ja", "ja", "190", "50", "0", "240", "ja", "ja",
+               "2", "2", stamp, "12345", "2", "3", "ja", "ja", "175", "65", "10", "250", "ja", "ja", "0")
     created = run(argv, cwd, env, "\n".join(answers) + "\n")
     require(created.returncode == 0 and created.stdout.count("Kassa sparad") == 2
             and "Välj 0, 1, 2 eller 3." in created.stdout
@@ -112,6 +112,25 @@ def run_guided(argv, cwd, env, storage):
     rejected = run(argv[:-1] + ["../inte-en-lista"], cwd, env, "0\n")
     require(rejected.returncode != 0 and "Listnamn" in rejected.stderr,
             "Invalid local list identifiers must be rejected.")
+    # Exercise the actual launcher with an unavailable quote, a correction in
+    # the same minute, then explicit recovery from an unreadable saved file.
+    def review(slot, goods, shipping, fees, total, available):
+        return ("2", slot, stamp, "12345", "2", "3", "ja", "ja",
+                goods, shipping, fees, total, "ja", available)
+    changes = review("1", "140", "50", "0", "190", "nej")
+    changes += review("1", "192", "50", "0", "242", "ja") + ("ja", "0")
+    fixed = run(argv, cwd, env, "\n".join(changes) + "\n")
+    require(fixed.returncode == 0 and fixed.stdout.count("Kassa sparad") == 1
+            and "inte att bekräfta som köpbar" in fixed.stdout
+            and "finns kvar i historiken" in fixed.stdout,
+            f"Guided correction or buyability failed: {fixed.stdout} {fixed.stderr}")
+    damaged = files[0].parent / "review-oljemagasinet.se-damaged.json"
+    damaged.write_bytes(b"{")
+    recovery = review("2", "176", "65", "10", "251", "ja") + ("ja", "0")
+    recovered = run(argv, cwd, env, "\n".join(recovery) + "\n")
+    require(recovered.returncode == 0 and "finns kvar i historiken" in recovered.stdout
+            and damaged.read_bytes() == b"{" and {p: p.read_bytes() for p in files} == saved,
+            f"Guided recovery changed history or failed: {recovered.stdout} {recovered.stderr}")
     probe = """import json, sys
 from pathlib import Path
 from unittest.mock import patch
@@ -119,8 +138,8 @@ from alfaprov import payload, workflow
 with patch('socket.socket', side_effect=AssertionError('unexpected network')):
     result = payload(workflow.Session(Path(sys.argv[1])).app())
     assert result['status'] == 'compared'
-    assert [row['total'] for row in result['options']] == ['240.00', '250.00']
-    assert [row['total'] for row in result['best_options']] == ['240.00']
+    assert [row['total'] for row in result['options']] == ['242.00', '251.00']
+    assert [row['total'] for row in result['best_options']] == ['242.00']
 """
     checked = run([sys.executable, "-B", "-c", probe, str(files[0].parent)],
                   cwd / "SmartPriceAI" if (cwd / "SmartPriceAI").is_dir() else cwd, env)
@@ -155,15 +174,15 @@ def test_windows(unpacked, clean_local):
     stamp = datetime.now(timezone.utc).isoformat(timespec="minutes")
     answers = ("9", "1", "12345", "2", "DEMO-A17", "Provmarke", "2",
                "DEMO-B42", "Provmarke", "", "3",
-               "2", "1", stamp, "12345", "2", "3", "ja", "ja", "190", "50", "0", "240", "ja",
-               "2", "2", stamp, "12345", "2", "3", "ja", "ja", "175", "65", "10", "250", "ja", "0")
+               "2", "1", stamp, "12345", "2", "3", "ja", "ja", "190", "50", "0", "240", "ja", "ja",
+               "2", "2", stamp, "12345", "2", "3", "ja", "ja", "175", "65", "10", "250", "ja", "ja", "0")
     manual = run(base + ["Mata-In-Testkassor.cmd", "--no-browser"], unpacked, with_python,
                  "\n".join(answers) + "\n")
     require(manual.returncode == 0 and manual.stdout.count("Kassa sparad") == 2 and
             "Ogiltigt fysiskt antal." in manual.stdout, f"Manual launcher check failed: {manual.stderr}")
     guided = base + ["Starta-SmartPrice.cmd", "--no-browser", "--session", "windows-prov"]
     run_guided(guided, unpacked, with_python, clean_local / "SmartPricePrivatAlpha")
-    print("Windows: three CMD launchers tested, including guided restart with saved reviews.")
+    print("Windows: three CMD launchers tested, including checkout correction, recovery and restart.")
 
 
 def main():
@@ -188,7 +207,7 @@ def main():
             env = dict(os.environ, HOME=str(state), PYTHONPATH="", PYTHONNOUSERSITE="1", PYTHONUTF8="1")
             guided = [sys.executable, "-B", "-m", "alfaprov", "--guided", "--no-browser", "--session", "linux-prov"]
             run_guided(guided, unpacked / "SmartPriceAI", env, state / ".smartprice-privat-alpha")
-            print("Guided list: two checkouts saved, reopened unchanged, complete totals compared.")
+            print("Guided list: correction and recovery survived restart; blocked checkout was rejected.")
             print(f"PORTABLE_ZIP_VERIFIED_SHA256={digest}")
 
 

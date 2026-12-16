@@ -18,7 +18,7 @@ class GuidedCheckoutReviewTests(unittest.TestCase):
             "synthetic/article-a.json", "synthetic/article-b.json")]
         self.now = datetime(2031, 12, 14, 1, 53, tzinfo=timezone.utc)
         self.answers = ["1", "2031-12-14T02:50+01:00", "123 45", "2", "2", "ja",
-                        "120", "45", "0", "165,00", "ja"]
+                        "120", "45", "0", "165,00", "ja", "ja"]
 
     def collect(self, answers=None):
         it = iter(self.answers if answers is None else answers)
@@ -49,7 +49,7 @@ class GuidedCheckoutReviewTests(unittest.TestCase):
     def test_no_default_review_mismatch_and_old_or_future_times_rejected(self):
         for index, value in ((1, ""), (1, "2031-12-15T02:50+01:00"),
                              (1, "2031-12-12T02:50+01:00"), (2, "00000"),
-                             (4, "1"), (5, "nej"), (9, "164.90"), (10, "nej")):
+                             (4, "1"), (5, "nej"), (9, "164.90"), (10, "nej"), (11, "nej"), (11, "")):
             with self.subTest(index=index, value=value):
                 answers = self.answers.copy()
                 answers[index] = value

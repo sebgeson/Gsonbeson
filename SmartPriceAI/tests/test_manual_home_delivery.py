@@ -17,7 +17,7 @@ class HomeDeliveryTests(unittest.TestCase):
         self.record = {
             "merchant": "ak24.se", "observed": "2026-12-14T11:50:01Z",
             "postcode": "12345", "delivery": HOME_SERVICE, "currency": "SEK",
-            "items": self.basket["items"], "vat_included": True,
+            "items": self.basket["items"], "vat_included": True, "checkout_available": True,
             "goods": "230", "shipping": "70", "fees": "0", "total": "300",
         }
 
@@ -81,7 +81,7 @@ class HomeDeliveryTests(unittest.TestCase):
 
     def test_collect_chooses_only_ak24_and_attests_exact_delivery(self):
         answers = iter(("1", self.record["observed"], "12345", "2", "ja", "ja",
-                        "230", "70", "0", "300", "ja"))
+                        "230", "70", "0", "300", "ja", "ja"))
         prompts = []
         def ask(question):
             prompts.append(question)

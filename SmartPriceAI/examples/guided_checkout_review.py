@@ -26,10 +26,12 @@ def _amount(raw):
     return Decimal(raw.strip().replace(",", "."))
 
 
-def read_manual(data, *, basket=None, legacy_postcode=None):
+def read_manual(data, *, basket=None, legacy_postcode=None, require_available=False):
     """Only explicit reviewed fields; this attestation is not live collection."""
-    if not isinstance(data, dict) or set(data) != _FIELDS:
+    if not isinstance(data, dict) or set(data) - {"checkout_available"} != _FIELDS:
         raise ValueError("Underlaget har okända eller saknade fält.")
+    if (require_available or "checkout_available" in data) and data.get("checkout_available") is not True:
+        raise ValueError("Bekräfta att varorna går att köpa och att kassan inte är spärrad.")
     shop = data["merchant"]
     if basket is None:
         items = data["items"]
@@ -103,6 +105,9 @@ def collect(ask=input, *, now=None, basket=None, legacy_postcode=None):
         raise ValueError("Observationstiden får inte vara gammal eller ligga i framtiden.")
     if ask("Är alla belopp hämtade från den här kassan, inte en katalog eller förkalkyl? (ja/nej): ").strip().lower() != "ja":
         raise ValueError("Inget underlag sparades utan din granskning.")
+    if ask("Går varorna att köpa i de angivna antalen och kan du gå vidare i kassan, utan lager- eller orderhinder? (ja/nej): ").strip().lower() != "ja":
+        raise ValueError("Kassan gick inte att bekräfta som köpbar. Inget underlag sparades.")
+    data["checkout_available"] = True
     # Reuse normalized data, not prompt text or links.
     for key in ("goods", "shipping", "fees", "total", "observed"):
         data[key] = getattr(cart, key)

@@ -9,8 +9,8 @@ import unittest
 from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
-from examples.manual_basket import HOME_SERVICE, SERVICE, search_links
-from examples.shopping_workflow import Session, run
+from examples.manual_basket import HOME_SERVICE, SERVICE, save_new, search_links
+from examples.shopping_workflow import ReviewNeedsConfirmation, Session, run
 
 
 class WorkflowTests(unittest.TestCase):
@@ -26,7 +26,7 @@ class WorkflowTests(unittest.TestCase):
         return {"merchant": shop, "observed": (self.time+timedelta(minutes=minute)).isoformat(),
                 "postcode": self.basket["postcode"], "items": self.basket["items"],
                 "currency": "SEK", "delivery": self.basket.get("delivery", SERVICE),
-                "vat_included": True, "goods": str(goods), "shipping": "50",
+                "vat_included": True, "checkout_available": True, "goods": str(goods), "shipping": "50",
                 "fees": "0", "total": str(goods+50)}
 
     def serve(self, method="GET", path="/api/purchase-plan", query=""):
@@ -49,7 +49,7 @@ class WorkflowTests(unittest.TestCase):
     def test_single_workflow_creates_searches_reviews_and_reopens_without_network(self):
         answers = iter(("1","12345","2","CX-20","Test & Co","3","KP-55","Demo B","2",
                         "1","2","1",self.time.isoformat(),"12345","3","2","ja","ja",
-                        "190","50","0","240","ja","3"))
+                        "190","50","0","240","ja","ja","3"))
         output = []
         served = []
         class Clock(datetime):
@@ -138,9 +138,87 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(result["options"], [])
         self.assertEqual([m["status"] for m in result["capture_coverage"]["merchants"]],
                          ["stale_or_future","stale_or_future"])
-        self.session.save_review(self.capture("mekanika.se", minute=30, goods=191), self.basket)
+        with self.assertRaises(ReviewNeedsConfirmation):
+            self.session.save_review(self.capture("mekanika.se", minute=30, goods=191), self.basket)
+        # Independent historical files that nobody approved replacing must still fail closed.
+        save_new(self.session.path / "review-mekanika.se-unresolved.json",
+                 self.capture("mekanika.se", minute=30, goods=191))
         self.assertEqual(self.serve()[1]["capture_coverage"]["merchants"][0]["status"],
                          "conflicting_manual_captures")
+
+    def _enter_review(self, *answers):
+        it = iter(answers)
+        output = []
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return self.time + timedelta(minutes=1)
+        with patch("examples.guided_checkout_review.datetime", Clock):
+            self.assertEqual(run(self.session, lambda _:next(it), output.append, no_browser=True), 0)
+        self.assertIsNone(next(it, None))
+        return output
+
+    def _repair_answers(self, goods, *, available="ja"):
+        return ("2", "1", self.time.isoformat(timespec="minutes"), "12345", "3", "2",
+                "ja", "ja", str(goods), "50", "0", str(goods + 50), "ja", available)
+
+    def test_explicit_correction_in_same_minute_survives_restart(self):
+        self.session.start(self.basket)
+        self.session.save_review(self.capture("mekanika.se", goods=150), self.basket)
+        self.session.save_review(self.capture("oljemagasinet.se", goods=190), self.basket)
+        before = {p: p.read_bytes() for p in self.session.path.glob("*.json")}
+        declined = self._enter_review(*self._repair_answers(155), "nej", "0")
+        self.assertTrue(any("lämnades oförändrat" in line for line in declined))
+        self.assertEqual({p: p.read_bytes() for p in self.session.path.glob("*.json")}, before)
+        accepted = self._enter_review(*self._repair_answers(155), "ja", "0")
+        self.assertTrue(any("finns kvar i historiken" in line for line in accepted))
+        self.session = Session(self.session.path)
+        self.assertEqual([o["total"] for o in self.serve()[1]["options"]], ["205.00", "240.00"])
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+
+    def test_fresh_confirmed_review_retires_corrupt_and_unattested_history(self):
+        self.session.start(self.basket)
+        other = self.capture("oljemagasinet.se", goods=190)
+        self.session.save_review(other, self.basket)
+        old = self.capture("mekanika.se", goods=10, minute=-1)
+        old.pop("checkout_available")
+        legacy = self.session.path / "review-mekanika.se-legacy.json"
+        save_new(legacy, old)
+        damaged = self.session.path / "review-mekanika.se-damaged.json"
+        damaged.write_text("{", encoding="utf-8")
+        saved = {p: p.read_bytes() for p in [legacy, damaged]}
+        self.assertEqual([o["total"] for o in self.serve()[1]["options"]], ["240.00"])
+        self._enter_review(*self._repair_answers(155), "ja", "0")
+        self.session = Session(self.session.path)
+        self.assertEqual([o["total"] for o in self.serve()[1]["options"]], ["205.00", "240.00"])
+        self.assertEqual({p: p.read_bytes() for p in saved}, saved)
+
+    def test_confirmation_does_not_cover_a_new_conflict(self):
+        self.session.start(self.basket)
+        self.session.save_review(self.capture("mekanika.se", goods=150), self.basket)
+        correction = self.capture("mekanika.se", goods=155)
+        with self.assertRaises(ReviewNeedsConfirmation) as first:
+            self.session.save_review(correction, self.basket)
+        save_new(self.session.path / "review-mekanika.se-new-conflict.json",
+                 self.capture("mekanika.se", goods=152))
+        before = set(self.session.path.glob("*.json"))
+        with self.assertRaises(ReviewNeedsConfirmation) as second:
+            self.session.save_review(correction, self.basket, confirmed_targets=first.exception.targets)
+        self.assertEqual(len(second.exception.targets), 2)
+        self.assertEqual(set(self.session.path.glob("*.json")), before)
+
+    def test_blocked_checkout_cannot_be_saved_even_if_all_amounts_match(self):
+        self.session.start(self.basket)
+        self.session.save_review(self.capture("oljemagasinet.se"), self.basket)
+        before = set(self.session.path.glob("*.json"))
+        output = self._enter_review(*self._repair_answers(50, available="nej"), "0")
+        self.assertTrue(any("inte att bekräfta som köpbar" in line for line in output))
+        self.assertEqual(set(self.session.path.glob("*.json")), before)
+        self.assertEqual([o["total"] for o in self.serve()[1]["options"]], ["240.00"])
+        for value in (None, False, "ja", 1):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "köpa"):
+                self.session.save_review(dict(self.capture("mekanika.se"), checkout_available=value),
+                                         self.basket)
 
     def test_home_workflow_has_single_store_and_http_cannot_change_files(self):
         self.basket["delivery"] = HOME_SERVICE

@@ -2,6 +2,7 @@
 import argparse
 from datetime import datetime, timezone
 import json
+import re
 from pathlib import Path
 import webbrowser
 from secrets import token_hex
@@ -13,6 +14,12 @@ from examples.catalog_search import checked_snapshot, discover, search_client
 from examples.guided_checkout_review import collect, read_manual
 from examples.manual_basket import DELIVERY_FLAGS, collect_basket, local_json, normalize_basket, save_new, search_links, shops_for
 from examples.purchase_list_view import application
+
+
+class ReviewNeedsConfirmation(ValueError):
+    def __init__(self, targets):
+        super().__init__("Butiken har underlag med samma observationstid eller underlag som inte kan användas.")
+        self.targets = tuple(sorted(targets))
 
 
 class Session:
@@ -29,43 +36,77 @@ class Session:
         self.path.mkdir(exist_ok=True)
         save_new(self.basket_path, basket)
 
-    def save_review(self, record, basket):
-        quote = read_manual(record, basket=basket)
+    def _active_reviews(self, basket, merchant):
+        # Keep a bounded, merchant-specific audit history, including retired records.
+        prefix = f"review-{merchant}-"
+        filename = re.compile(re.escape(prefix) + r"[A-Za-z0-9_-]+\.json")
+        entries, invalid = {}, set()
+        count = 0
+        for file in self.path.glob(f"{prefix}*.json"):
+            if not filename.fullmatch(file.name):
+                continue
+            count += 1
+            if count > 200:
+                return {}, set(), count
+            try:
+                if file.is_symlink():
+                    raise ValueError("invalid review filename")
+                stored = local_json(file)
+                if isinstance(stored, dict) and "format" in stored:
+                    if (set(stored) != {"format", "review", "replaces"}
+                            or type(stored["format"]) is not int or stored["format"] != 1
+                            or not isinstance(stored["replaces"], list)
+                            or len(stored["replaces"]) > 200
+                            or any(not isinstance(n, str) or not filename.fullmatch(n) or n == file.name
+                                   for n in stored["replaces"])):
+                        raise ValueError("invalid correction history")
+                    record, replaces = stored["review"], stored["replaces"]
+                else:
+                    record, replaces = stored, ()
+                if record.get("merchant") != merchant:
+                    raise ValueError("merchant mismatch")
+                cart = read_manual(record, basket=basket, require_available=True)
+                entries[file.name] = (datetime.fromisoformat(cart.observed), cart, replaces)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                invalid.add(file.name)
+        retired = {
+            previous for timestamp, _, replaces in entries.values() for previous in replaces
+            if previous in invalid or (previous in entries and entries[previous][0] == timestamp)
+        }
+        active = {name: (t, cart) for name, (t, cart, _) in entries.items() if name not in retired}
+        if entries and not active:
+            # Corrupt/cyclic history cannot turn an old quote into a verified replacement.
+            return {}, set(entries) | invalid, count
+        return active, invalid - retired, count
+
+    def save_review(self, record, basket, *, confirmed_targets=()):
+        quote = read_manual(record, basket=basket, require_available=True)
         merchant = urlsplit(quote.source_url).hostname.removeprefix("www.")
-        # Each review is immutable; only the newest files take part in the comparison.
+        active, invalid, count = self._active_reviews(basket, merchant)
+        if count >= 200:
+            raise ValueError("För många sparade kassor för butiken. Skapa en separat lista innan du sparar fler.")
+        stamp = datetime.fromisoformat(quote.observed)
+        same_time = {name: cart for name, (t, cart) in active.items() if t == stamp}
+        conflict = any(previous != quote for previous in same_time.values())
+        targets = tuple(sorted(invalid | (set(same_time) if conflict else set())))
+        if targets != tuple(confirmed_targets):
+            raise ReviewNeedsConfirmation(targets)
+        if not targets and same_time:
+            return  # Reconfirming an identical quote is not a second transaction.
         name = f"review-{merchant}-{token_hex(8)}.json"
-        save_new(self.path / name, record)
+        save_new(self.path / name, {"format": 1, "review": record, "replaces": list(targets)})
 
     def reviewed(self, basket):
         carts, reasons = [], {}
         for merchant in shops_for(basket):
-            # A bounded scan prevents an evidence directory from flooding the app.
-            paths = []
-            for file in self.path.glob(f"review-{merchant}-*.json"):
-                paths.append(file)
-                if len(paths) > 200:
-                    break
-            if len(paths) > 200:
+            active, invalid, count = self._active_reviews(basket, merchant)
+            if count > 200:
                 reasons[merchant] = "too_many_saved_reviews"
-                continue
-            valid, invalid = [], False
-            for file in sorted(paths):
-                try:
-                    if file.is_symlink():
-                        raise ValueError("linked evidence")
-                    record = local_json(file)
-                    if record.get("merchant") != merchant:
-                        raise ValueError("merchant mismatch")
-                    candidate = read_manual(record, basket=basket)
-                    valid.append((datetime.fromisoformat(candidate.observed), candidate))
-                except (OSError, ValueError, TypeError, KeyError, AttributeError):
-                    invalid = True
-            if invalid:
-                # Fail closed for this merchant without hiding other qualified checkouts.
+            elif invalid:
                 reasons[merchant] = "invalid_manual_capture"
-            elif valid:
-                latest = max(t for t, _ in valid)
-                matching = {c for timestamp, c in valid if timestamp == latest}
+            elif active:
+                latest = max(t for t, _ in active.values())
+                matching = {c for timestamp, c in active.values() if timestamp == latest}
                 if len(matching) == 1:
                     carts.extend(matching)
                 else:
@@ -136,7 +177,16 @@ def run(session, ask=input, say=print, *, serve=_serve, no_browser=False, get_se
                 say(f"{row['merchant']} · {row['brand']} {row['article']}: {row['url']}")
         elif option == "2":
             try:
-                session.save_review(collect(ask, basket=basket), basket)
+                record = collect(ask, basket=basket)
+                try:
+                    session.save_review(record, basket)
+                except ReviewNeedsConfirmation as exc:
+                    if not exc.targets or ask(
+                            f"{exc} Lägg det tidigare underlaget åt sidan och spara den nya kassan? "
+                            "(ja/nej): ").strip().lower() != "ja":
+                        raise ValueError("Tidigare underlag lämnades oförändrat.") from None
+                    session.save_review(record, basket, confirmed_targets=exc.targets)
+                    say("Tidigare underlag finns kvar i historiken men räknas inte längre.")
             except ValueError as exc:
                 say(f"Kassan sparades inte: {exc}")
             else:

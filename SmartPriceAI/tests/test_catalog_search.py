@@ -104,7 +104,7 @@ class CatalogTests(unittest.TestCase):
                 return json.loads(b"".join(payload))
             self.assertEqual(request()["catalog"]["state"],"not_run")
             receipt={"merchant":"mekanika.se","observed":self.t.isoformat(),"delivery":"PostNord bemannat ombud",
-                     "items":self.basket["items"],"postcode":"12345","currency":"SEK","vat_included":True,
+                     "items":self.basket["items"],"postcode":"12345","currency":"SEK","vat_included":True,"checkout_available":True,
                      "goods":"100","shipping":"20","fees":"0","total":"120"}
             session.save_review(receipt,self.basket)
             before=request()
