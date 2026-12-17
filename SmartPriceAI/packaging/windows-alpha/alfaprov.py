@@ -20,7 +20,7 @@ BANNER = """<section class="summary" aria-label="Testläge">
 <p>Butiksnamnen är platshållare. Beloppen är påhittade och får inte användas för inköp.</p>
 <p><a href="/">Två giltiga testkassor</a> · <a href="/utgangen">Utgången testkassa</a> · <a href="/offertprov">Offertprov</a></p>
 </section>"""
-MENU = "2) Spara fiktiv kassa  3) Visa jämförelse  0) Avsluta"
+MENU = "2) Spara fiktiv kassa  3) Visa jämförelse  5) Markera kassa som spärrad  0) Avsluta"
 
 def require(ok, message):
     if not ok:
@@ -154,7 +154,7 @@ def serve(app, no_browser):
 def manual_ask(prompt):
     while True:
         answer = input(("Välj i testmenyn: " if prompt == "Välj: " else prompt))
-        if prompt != "Välj: " or answer.strip() in ("0", "2", "3"):
+        if prompt != "Välj: " or answer.strip() in ("0", "2", "3", "5"):
             return answer
         print("I detta offlinepaket är externa sökningar avstängda. " + MENU)
 

@@ -91,7 +91,7 @@ def run_guided(argv, cwd, env, storage):
                "2", "2", stamp, "12345", "2", "3", "ja", "ja", "175", "65", "10", "250", "ja", "ja", "0")
     created = run(argv, cwd, env, "\n".join(answers) + "\n")
     require(created.returncode == 0 and created.stdout.count("Kassa sparad") == 2
-            and "Välj 0, 1, 2 eller 3." in created.stdout
+            and "Välj 0, 1, 2, 3 eller 5." in created.stdout
             and "https://www.google.com/search?" in created.stdout,
             f"Guided startup failed: {created.stdout} {created.stderr}")
     files = sorted(storage.glob("lista-*/*.json"))
@@ -117,8 +117,9 @@ def run_guided(argv, cwd, env, storage):
     def review(slot, goods, shipping, fees, total, available):
         return ("2", slot, stamp, "12345", "2", "3", "ja", "ja",
                 goods, shipping, fees, total, "ja", available)
-    blocked = run(argv, cwd, env, "\n".join(review("1", "140", "50", "0", "190", "nej") + ("0",)) + "\n")
-    require(blocked.returncode == 0 and "Beskedet sparades" in blocked.stdout
+    blocked = run(argv, cwd, env, "\n".join(("5", "1", stamp, "ja", "0")) + "\n")
+    require(blocked.returncode == 0 and "Spärr sparad utan kassabelopp" in blocked.stdout
+            and "Frakt från kassan" not in blocked.stdout
             and "Kassa sparad" not in blocked.stdout,
             f"Guided block was not saved as a status: {blocked.stdout} {blocked.stderr}")
     blocked_probe = """import sys
@@ -222,7 +223,7 @@ def main():
             env = dict(os.environ, HOME=str(state), PYTHONPATH="", PYTHONNOUSERSITE="1", PYTHONUTF8="1")
             guided = [sys.executable, "-B", "-m", "alfaprov", "--guided", "--no-browser", "--session", "linux-prov"]
             run_guided(guided, unpacked / "SmartPriceAI", env, state / ".smartprice-privat-alpha")
-            print("Guided list: correction and recovery survived restart; blocked merchant stayed out of ranking after restart.")
+            print("Guided list: correction and recovery survived restart; amountless block stayed out of ranking after restart.")
             print(f"PORTABLE_ZIP_VERIFIED_SHA256={digest}")
 
 

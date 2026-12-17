@@ -228,6 +228,45 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual([o["total"] for o in self.serve()[1]["options"]], ["205.00", "240.00"])
         self.assertEqual({p: p.read_bytes() for p in before}, before)
 
+    def test_block_without_amounts_survives_restart_and_later_quote_restores_ranking(self):
+        self.session.start(self.basket)
+        self.session.save_review(self.capture("mekanika.se", goods=150), self.basket)
+        self.session.save_review(self.capture("oljemagasinet.se"), self.basket)
+        before = {p: p.read_bytes() for p in self.session.path.glob("*.json")}
+        output = self._enter_review("5", "1", self.time.isoformat(), "ja", "0")
+        self.assertTrue(any("Spärr sparad utan kassabelopp" in line for line in output))
+        [added] = set(self.session.path.glob("*.json")) - set(before)
+        record = json.loads(added.read_bytes())["review"]
+        self.assertEqual(set(record), {"merchant", "observed", "basket", "checkout_available"})
+        self.assertIs(record["checkout_available"], False)
+        self.session = Session(self.session.path)
+        result = self.serve()[1]
+        self.assertEqual([o["total"] for o in result["options"]], ["240.00"])
+        self.assertEqual(result["capture_coverage"]["merchants"][0]["status"], "checkout_not_purchasable")
+        # A later genuine review can return the shop to the comparison.
+        self.session.save_review(self.capture("mekanika.se", minute=1, goods=155), self.basket)
+        self.assertEqual([o["total"] for o in self.serve()[1]["options"]], ["205.00", "240.00"])
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+        self.assertEqual(json.loads(added.read_bytes())["review"], record)
+
+    def test_amountless_block_requires_current_scope_time_and_explicit_confirmation(self):
+        self.session.start(self.basket)
+        self.session.save_review(self.capture("mekanika.se"), self.basket)
+        before = {p: p.read_bytes() for p in self.session.path.glob("*.json")}
+        answers = ("5", "1", self.time.isoformat(), "nej",
+                   "5", "3",
+                   "5", "1", (self.time + timedelta(minutes=2)).isoformat(),
+                   "5", "1", (self.time - timedelta(hours=25)).isoformat(), "0")
+        output = self._enter_review(*answers)
+        self.assertEqual(sum("Spärren sparades inte" in line for line in output), 4)
+        wrong = dict(self.basket, postcode="54321")
+        with self.assertRaisesRegex(ValueError, "aktuella listan"):
+            self.session.record_unavailable(
+                {"merchant": "mekanika.se", "observed": self.time.isoformat(),
+                 "basket": wrong, "checkout_available": False}, self.basket)
+        self.assertEqual({p: p.read_bytes() for p in self.session.path.glob("*.json")}, before)
+        self.assertEqual([o["total"] for o in self.serve()[1]["options"]], ["240.00"])
+
     def test_only_latest_status_applies_and_ambiguous_answer_does_not_change_history(self):
         self.session.start(self.basket)
         self.session.save_review(self.capture("mekanika.se", minute=-2), self.basket)

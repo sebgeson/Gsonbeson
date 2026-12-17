@@ -52,12 +52,7 @@ def read_manual(data, *, basket=None, legacy_postcode=None, require_available=Fa
     if (data["postcode"] != expected["postcode"] or data["delivery"] != delivery or
         data["currency"] != "SEK" or data["vat_included"] is not True):
         raise ValueError(f"Kassan måste visa listans postnummer, {delivery} och SEK inklusive moms.")
-    observed = data["observed"]
-    if not isinstance(observed, str) or not re.fullmatch(
-            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2})?(?:Z|[+-][0-9]{2}:[0-9]{2})",
-            observed):
-        raise ValueError("Ange den faktiska observationstiden med UTC-offset, till exempel 2026-12-14T03:30+01:00.")
-    stamp = datetime.fromisoformat(observed.replace("Z", "+00:00")).astimezone(timezone.utc)
+    stamp = _observation_time(data["observed"])
     amounts = [_amount(data[k]) for k in ("goods", "shipping", "fees", "total")]
     if sum(amounts[:3]) != amounts[3]:
         raise ValueError("Varor + frakt + avgifter stämmer inte med visad totalsumma.")
@@ -66,16 +61,67 @@ def read_manual(data, *, basket=None, legacy_postcode=None, require_available=Fa
                         *(format(n, ".2f") for n in amounts), evidence_origin="manual_checkout_review")
 
 
+def _observation_time(observed):
+    if not isinstance(observed, str) or not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2})?(?:Z|[+-][0-9]{2}:[0-9]{2})",
+            observed):
+        raise ValueError("Ange den faktiska observationstiden med UTC-offset, till exempel 2026-12-14T03:30+01:00.")
+    return datetime.fromisoformat(observed.replace("Z", "+00:00")).astimezone(timezone.utc)
+
+
+def _require_fresh(stamp, now):
+    checked = datetime.now(timezone.utc) if now is None else now
+    if not timedelta(0) <= checked - stamp <= CHECKOUT_MAX_AGE:
+        raise ValueError("Observationstiden får inte vara gammal eller ligga i framtiden.")
+
+
+def _choose_shop(ask, basket):
+    choices = {str(i): shop for i, shop in enumerate(shops_for(basket), 1)}
+    menu = ", ".join(f"{key} {_SHOP_NAMES[shop]}" for key, shop in choices.items())
+    choice = ask(f"Butik ({menu}): ").strip()
+    if choice not in choices:
+        raise ValueError("Välj en butik som visas för listans leveranssätt.")
+    return choices[choice]
+
+
+def read_blocked(data, *, basket):
+    """Validate a scoped block notice, including older notices stored with amounts."""
+    if not isinstance(data, dict) or data.get("checkout_available") is not False:
+        raise ValueError("En uttrycklig spärrmarkering krävs.")
+    if "basket" not in data:
+        cart = read_manual(data, basket=basket, require_available=True, allow_unavailable=True)
+        return data["merchant"], _observation_time(cart.observed)
+    if set(data) != {"merchant", "observed", "basket", "checkout_available"}:
+        raise ValueError("Spärrmarkeringen har okända eller saknade fält.")
+    expected = normalize_basket(basket)
+    merchant = data["merchant"]
+    if (not isinstance(merchant, str) or merchant not in shops_for(expected)
+            or normalize_basket(data["basket"]) != expected):
+        raise ValueError("Spärren måste gälla den aktuella listan och leveransen.")
+    return merchant, _observation_time(data["observed"])
+
+
+def collect_blocked(ask=input, *, basket, now=None):
+    """Record an explicit, observed block even when no checkout totals exist."""
+    expected = normalize_basket(basket)
+    merchant = _choose_shop(ask, expected)
+    stamp = _observation_time(ask(
+        "När såg du spärren? YYYY-MM-DDTHH:MM+01:00 eller annan faktisk UTC-offset: ").strip())
+    _require_fresh(stamp, now)
+    delivery = expected.get("delivery", SERVICE)
+    if ask(f"Stoppade kassan köpet för den här listan, postnummer {expected['postcode']} "
+           f"och {delivery}? (ja/nej): ").strip().lower() != "ja":
+        raise ValueError("Ingen spärr sparades utan din bekräftelse.")
+    return {"merchant": merchant, "observed": stamp.isoformat(),
+            "basket": expected, "checkout_available": False}
+
+
 def collect(ask=input, *, now=None, basket=None, legacy_postcode=None, allow_unavailable=False):
     """Prompt for actual visible fields. No timestamps, prices or attestations are assumed."""
     expected = (dict(_LEGACY_BASKET, postcode=legacy_postcode or _LEGACY_BASKET["postcode"])
                 if basket is None else normalize_basket(basket))
     delivery = expected.get("delivery", SERVICE)
-    choices = {str(i): shop for i, shop in enumerate(shops_for(expected), 1)}
-    menu = ", ".join(f"{key} {_SHOP_NAMES[shop]}" for key, shop in choices.items())
-    choice = ask(f"Butik ({menu}): ").strip()
-    if choice not in choices:
-        raise ValueError("Välj en butik som visas för listans leveranssätt.")
+    merchant = _choose_shop(ask, expected)
     observed = ask("När såg du beloppen? YYYY-MM-DDTHH:MM+01:00 eller annan faktisk UTC-offset: ").strip()
     postal = ask("Postnummer som kassan visar: ").replace(" ", "")
     parts = {}
@@ -92,7 +138,7 @@ def collect(ask=input, *, now=None, basket=None, legacy_postcode=None, allow_una
                 if delivery == HOME_SERVICE else "bemannat PostNord-ombud")
     if ask(f"Visas valt {selected} och alla belopp i SEK inklusive moms? (ja/nej): ").strip().lower() != "ja":
         raise ValueError("Leveranssätt, valuta och moms behöver bekräftas.")
-    data = {"merchant": choices[choice], "observed": observed, "postcode": postal,
+    data = {"merchant": merchant, "observed": observed, "postcode": postal,
             "delivery": delivery, "currency": "SEK", "items": parts, "vat_included": True}
     for key, question in (
         ("goods", "Varusumma från kassan"),
@@ -102,9 +148,7 @@ def collect(ask=input, *, now=None, basket=None, legacy_postcode=None, allow_una
     ):
         data[key] = ask(question + ": ").strip()
     cart = read_manual(data, basket=basket, legacy_postcode=legacy_postcode)
-    checked = datetime.now(timezone.utc) if now is None else now
-    if not timedelta(0) <= checked - datetime.fromisoformat(cart.observed) <= CHECKOUT_MAX_AGE:
-        raise ValueError("Observationstiden får inte vara gammal eller ligga i framtiden.")
+    _require_fresh(_observation_time(cart.observed), now)
     if ask("Är alla belopp hämtade från den här kassan, inte en katalog eller förkalkyl? (ja/nej): ").strip().lower() != "ja":
         raise ValueError("Inget underlag sparades utan din granskning.")
     availability = ask("Går varorna att köpa i de angivna antalen och kan du gå vidare i kassan, utan lager- eller orderhinder? (ja/nej): ").strip().lower()

@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from wsgiref.simple_server import make_server
 
 from examples.catalog_search import checked_snapshot, discover, search_client
-from examples.guided_checkout_review import collect, read_manual
+from examples.guided_checkout_review import collect, collect_blocked, read_blocked, read_manual
 from examples.manual_basket import DELIVERY_FLAGS, collect_basket, local_json, normalize_basket, save_new, search_links, shops_for
 from examples.purchase_list_view import application
 
@@ -65,11 +65,16 @@ class Session:
                     record, replaces = stored, ()
                 if record.get("merchant") != merchant:
                     raise ValueError("merchant mismatch")
-                cart = read_manual(record, basket=basket, require_available=True, allow_unavailable=True)
-                available = record["checkout_available"]
-                if not available and replaces:
-                    raise ValueError("an unavailable checkout cannot replace saved history")
-                entries[file.name] = (datetime.fromisoformat(cart.observed), cart, replaces, available)
+                available = record.get("checkout_available") is True
+                if available:
+                    cart = read_manual(record, basket=basket, require_available=True)
+                    stamp = datetime.fromisoformat(cart.observed)
+                else:
+                    if replaces:
+                        raise ValueError("an unavailable checkout cannot replace saved history")
+                    _, stamp = read_blocked(record, basket=basket)
+                    cart = None
+                entries[file.name] = (stamp, cart, replaces, available)
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
                 invalid.add(file.name)
         retired = {
@@ -101,12 +106,8 @@ class Session:
         self._append_review(merchant, record, targets)
 
     def record_unavailable(self, record, basket):
-        if not isinstance(record, dict) or record.get("checkout_available") is not False:
-            raise ValueError("Ett uttryckligt nej krävs för att markera kassan som ej köpbar.")
-        quote = read_manual(record, basket=basket, require_available=True, allow_unavailable=True)
-        merchant = urlsplit(quote.source_url).hostname.removeprefix("www.")
+        merchant, stamp = read_blocked(record, basket=basket)
         active, _, count = self._active_reviews(basket, merchant)
-        stamp = datetime.fromisoformat(quote.observed)
         if any(t == stamp and not available for t, _, available in active.values()):
             return
         if count >= 200:
@@ -192,7 +193,7 @@ def run(session, ask=input, say=print, *, serve=_serve, no_browser=False, get_se
     while True:
         basket = session.read()
         catalog_choice = "  4) Sök katalogen med TinySearch" if allow_catalog else ""
-        say(f"1) Visa söklänkar  2) Spara granskad kassa  3) Visa jämförelse{catalog_choice}  0) Avsluta")
+        say(f"1) Visa söklänkar  2) Spara granskad kassa  3) Visa jämförelse{catalog_choice}  5) Markera kassa som spärrad  0) Avsluta")
         option = ask("Välj: ").strip()
         if option == "0":
             return 0
@@ -220,6 +221,13 @@ def run(session, ask=input, say=print, *, serve=_serve, no_browser=False, get_se
                 say(f"Kassan sparades inte: {exc}")
             else:
                 say("Kassa sparad som manuellt granskad. Ingen beställning skickades.")
+        elif option == "5":
+            try:
+                session.record_unavailable(collect_blocked(ask, basket=basket), basket)
+            except ValueError as exc:
+                say(f"Spärren sparades inte: {exc}")
+            else:
+                say("Spärr sparad utan kassabelopp. Om spärren är det senaste beskedet döljs butikens tidigare pris.")
         elif option == "4" and allow_catalog:
             say("TinySearch får bara butik, märke och artikelnummer. Katalogträffar sparas separat.")
             result = session.search_catalog(basket, search=get_search())
@@ -233,7 +241,7 @@ def run(session, ask=input, say=print, *, serve=_serve, no_browser=False, get_se
             serve(session, no_browser)
             return 0
         else:
-            say("Välj 0, 1, 2, 3 eller 4." if allow_catalog else "Välj 0, 1, 2 eller 3.")
+            say("Välj 0, 1, 2, 3, 4 eller 5." if allow_catalog else "Välj 0, 1, 2, 3 eller 5.")
 
 
 def main(argv=None):

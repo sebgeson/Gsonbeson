@@ -21,6 +21,10 @@ Om du rättar en kassa från samma observationstid eller får fel om
 tidigare underlag: granska kassan igen och svara ja på frågan om att
 ersätta underlaget. De gamla filerna ligger kvar men räknas inte längre.
 Kassor från äldre alpha utan bekräftad köpbarhet måste granskas på nytt.
+Om kassan stoppas innan du ser beloppen: välj 5) Markera kassa som spärrad.
+Välj butik och ange när du såg spärren. Bekräfta att den gäller den här
+listan och leveransen. Inga belopp behövs. Ett äldre pris döljs utan att
+historiken raderas; en senare giltig kassagranskning kan återställa priset.
 
 En ny lista skriver inte över den gamla. Kopiera mappen SmartPricePrivatAlpha
 från %LOCALAPPDATA% om du vill säkerhetskopiera egna listor och kassor.

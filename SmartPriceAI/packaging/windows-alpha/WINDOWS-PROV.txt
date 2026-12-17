@@ -18,7 +18,7 @@ Vad provet kontrollerar
 - En separat kopia av användarens lagringsmiljö: spara, starta om,
   återöppna oförändrat och verifiera att en ny lista inte ändrar den gamla.
 - Rätta en kassa för samma observationstid, ersätt ett trasigt underlag
-  utan att radera historiken och kontrollera att en spärrad kassa avvisas.
+  utan att radera historiken och kontrollera att en spärr utan belopp döljer ett tidigare pris även efter omstart.
 - Vad startfilerna gör utan tillgänglig Python.
 
 Det automatiska testet använder en tillfällig mapp som rensas efteråt.

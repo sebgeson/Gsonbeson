@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.0a1 – checkout block without totals
+- Record a checkout block for the active shopping list without needing prices or shipping. Older offers stay in history but are excluded until a valid later review.
+
 ## 0.4.0a1 – PR review follow-up
 - A blocked checkout is recorded as unavailable and suppresses earlier prices for that merchant without deleting history.
 - The standalone public catalog estimate requires an explicit snapshot; help points to the synthetic example.
