@@ -1,0 +1,61 @@
+{
+  "capture_method": "synthetic_fixture",
+  "case": {
+    "brand": "OSRAM",
+    "product_id": "5007",
+    "quantity": 2,
+    "postcode": "12345",
+    "delivery_method": "PostNord bemannat ombud",
+    "currency": "SEK",
+    "approved_hosts": [
+      "mekanika.se",
+      "oljemagasinet.se"
+    ]
+  },
+  "observations": [
+    {
+      "brand": "OSRAM",
+      "product_id": "5007",
+      "quantity": 2,
+      "postcode": "12345",
+      "delivery_method": "PostNord bemannat ombud",
+      "currency": "SEK",
+      "source_url": "https://mekanika.se/demo-produkt/5007",
+      "merchant_sku": "DEMO-5007",
+      "units_per_order_item": 1,
+      "order_quantity": 2,
+      "min_order_quantity": 1,
+      "stock": "in_stock",
+      "vat_included": true,
+      "observed": "2031-12-14T01:45:53.447Z",
+      "checkout_reviewed": true,
+      "price": "29.00",
+      "shipping": "45.00",
+      "fees": "0.00",
+      "total": "103.00",
+      "evidence": "browser checkout reading"
+    },
+    {
+      "brand": "OSRAM",
+      "product_id": "5007",
+      "quantity": 2,
+      "postcode": "12345",
+      "delivery_method": "PostNord bemannat ombud",
+      "currency": "SEK",
+      "source_url": "https://oljemagasinet.se/demo-produkt/5007",
+      "merchant_sku": "DEMO-5007",
+      "units_per_order_item": 2,
+      "order_quantity": 1,
+      "min_order_quantity": 1,
+      "stock": "in_stock",
+      "vat_included": true,
+      "observed": "2031-12-14T01:46:27.326Z",
+      "checkout_reviewed": true,
+      "price": "49.00",
+      "shipping": "80.00",
+      "fees": "0.00",
+      "total": "129.00",
+      "evidence": "browser checkout reading"
+    }
+  ]
+}

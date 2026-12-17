@@ -1,4 +1,5 @@
 """Durable single-writer outbox. Remote append is not an atomic transaction."""
+from collections import Counter
 import json
 import time
 from src.pipeline import key
@@ -40,14 +41,16 @@ class Outbox:
                 rows=read_rows()
                 if not rows or tuple(rows[0])!=self.headers:
                     raise ValueError("Unexpected destination schema")
-                return {json.dumps(self.identity(r)) for r in rows[1:]}
+                return Counter(json.dumps(self.identity(r)) for r in rows[1:])
             try:
                 seen=snapshot()
-                pending=[json.loads(p) for i,p,a in batch if i not in seen]
+                if any(seen[i]>1 for i,p,a in batch):
+                    raise RuntimeError("Duplicate observation in destination")
+                pending=[json.loads(p) for i,p,a in batch if not seen[i]]
                 if pending:
                     append_raw(pending)
                 seen=snapshot()
-                if any(i not in seen for i,p,a in batch):
+                if any(seen[i]!=1 for i,p,a in batch):
                     raise RuntimeError("Export readback mismatch")
             except Exception:
                 for i,p,a in batch:

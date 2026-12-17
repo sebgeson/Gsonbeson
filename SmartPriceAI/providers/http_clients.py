@@ -24,7 +24,9 @@ def request_json(method, url, headers, body=None, timeout=30):
                 raise APIError()
             return json.loads(data)
     except HTTPError as exc:
-        raise APIError(exc.code) from None
+        with exc:
+            status = exc.code
+        raise APIError(status) from None
     except (URLError, TimeoutError, ValueError, OSError):
         raise APIError() from None
 

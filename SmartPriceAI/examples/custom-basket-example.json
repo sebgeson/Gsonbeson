@@ -1,0 +1,8 @@
+{
+  "postcode": "12345",
+  "items": {
+    "DEMO-A100": {"brand": "Exempelmärke A", "quantity": 3},
+    "DEMO-B200": {"brand": "Exempelmärke B", "quantity": 1},
+    "DEMO-C300": {"brand": "Exempelmärke C", "quantity": 4}
+  }
+}
